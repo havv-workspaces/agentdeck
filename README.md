@@ -2,7 +2,7 @@
 
 Extension VS Code theo dõi việc dùng Claude Code: token và chi phí theo repo/submodule, tiến trình các agent đang chạy, và RAM/CPU/GPU của máy.
 
-> Trạng thái: khung dự án, chưa có mã. Kiến trúc tổng thể nằm ở README của repo `workspaces` (mục "Kiến trúc công cụ agent").
+> Trạng thái: v0.1 (M0-M7). Thiết kế: [docs/design.md](docs/design.md). Kiến trúc tổng thể ở README của repo `workspaces`.
 
 ## Cấu trúc
 
@@ -23,7 +23,15 @@ Có giao diện: React chạy trong webview của VS Code (panel + view ở side
 - Nguồn: `~/.claude/projects/*/*.jsonl` (`message.usage`, bản ghi `cost-state`, `cwd`), `subagents/*.meta.json`, `sessions/*.json` (trường trạng thái).
 - Không đọc nội dung hội thoại; không đọc `ide/*.lock` (chứa token xác thực).
 
-## Cài đặt (dự kiến)
+## Phát triển
+
+```
+pnpm install --ignore-workspace   # repo nằm trong node/apps nhưng giữ lockfile riêng
+pnpm typecheck && pnpm test
+pnpm package                      # ra agentdeck-0.1.0.vsix
+```
+
+## Cài đặt
 
 Tải `.vsix` ở trang Releases (cần quyền Read repo), rồi `code --install-extension agentdeck-x.y.z.vsix`. Bản cài từ file không tự cập nhật.
 

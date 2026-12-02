@@ -1,0 +1,37 @@
+name: release
+
+# Tag vX.Y.Z -> build, test, package .vsix -> GitHub Release (repo is private).
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  vsix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-workspace
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Check tag matches package.json version
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != package version v$v"; exit 1; }
+      - run: pnpm build
+      - name: Package
+        run: pnpm exec vsce package --no-dependencies --allow-missing-repository --out "agentdeck-${GITHUB_REF_NAME#v}.vsix"
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${GITHUB_REF_NAME}" "agentdeck-${GITHUB_REF_NAME#v}.vsix" --title "${GITHUB_REF_NAME}" --generate-notes
