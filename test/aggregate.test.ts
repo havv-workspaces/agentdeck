@@ -84,13 +84,26 @@ describe("scanner + snapshot", () => {
     expect(normalizeContextSettings({ thresholds: { compact: "x", warn: -1 } }).thresholds).toEqual({ compact: 70, warn: 85 });
   });
 
-  it("does not leak any sentinel into the snapshot", async () => {
+  it("session name is display-only: it appears only in sessions[].name, no other sentinel leaks", async () => {
     const dir = await makeClaudeDir();
     const sc = new Scanner(dir);
     await sc.scan();
-    expect(JSON.stringify(mk(sc))).not.toContain("SENTINEL");
+    const snap = mk(sc);
+    expect(snap.sessions.find((x) => x.sessionId === "sess-a")!.name).toBe("SENTINEL_SESSION_NAME");
+    // with the name fields blanked there must be no sentinel left anywhere in the snapshot
+    const stripped = { ...snap, sessions: snap.sessions.map((x) => ({ ...x, name: "" })) };
+    expect(JSON.stringify(stripped)).not.toContain("SENTINEL");
     expect(JSON.stringify([...sc.metas])).not.toContain("SENTINEL");
-    expect(JSON.stringify(sc.sessionFiles)).not.toContain("SENTINEL");
+    expect(JSON.stringify(sc.sessionFiles).replace("SENTINEL_SESSION_NAME", "")).not.toContain("SENTINEL");
+  });
+
+  it("name never reaches capacity warnings or other snapshot parts", async () => {
+    const dir = await makeClaudeDir();
+    const sc = new Scanner(dir);
+    await sc.scan();
+    const snap = mk(sc);
+    const { sessions: _s, ...rest } = snap;
+    expect(JSON.stringify(rest)).not.toContain("SENTINEL");
   });
 
   it("re-scan reads only appended bytes and picks up new usage", async () => {

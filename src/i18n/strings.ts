@@ -1,0 +1,137 @@
+// Single source of UI strings (webview + extension host). Add a key to BOTH dictionaries;
+// test/i18n.test.ts fails when the key sets differ. Placeholders use {name}.
+
+export type Lang = "vi" | "en";
+export type LangSetting = "auto" | Lang;
+
+const en = {
+  // webview
+  "app.loading": "Loading...",
+  "app.refresh": "Refresh",
+  "app.skipped": "{n} unreadable lines skipped.",
+  "overview.totalCost": "Total cost",
+  "overview.outputTokens": "Output tokens",
+  "overview.cacheRead": "Cache read",
+  "overview.runningSessions": "Running sessions",
+  "repos.title": "By repo",
+  "repos.empty": "No usage found.",
+  "repos.repo": "Repo",
+  "repos.today": "Today",
+  "repos.total": "Total",
+  "repos.cost": "Cost",
+  "repos.sessionsTip": "{n} sessions",
+  "repos.partialTip": "Some model costs are unknown",
+  "sessions.title": "Sessions",
+  "sessions.hint": "Context advice at {compact}% (compact) / {warn}% (warn). Defaults are unverified; set in settings.",
+  "sessions.empty": "No sessions.",
+  "sessions.context": "Context",
+  "sessions.contextTip": "{used} / {window} tokens",
+  "advice.warn": "Context nearly full: /compact or /clear now",
+  "advice.compact": "Consider /compact",
+  "agents.title": "Subagents",
+  "agents.fallback": "agent",
+  "hardware.title": "Machine",
+  "hardware.cpuHistory": "CPU history",
+  "capacity.title": "Capacity",
+  "capacity.schema": "schema",
+  "capacity.noGpu": "no GPU",
+  "capacity.ctx": "ctx",
+  "capacity.parallel": "Parallel agents",
+  "capacity.safe": "safe",
+  "capacity.max": "max",
+  "capacity.availableRam": "available RAM",
+  "capacity.perAgent": "per agent",
+  "capacity.model": "Model",
+  "capacity.genTps": "gen t/s",
+  "capacity.ttft": "TTFT",
+  "capacity.peakRss": "Peak RSS",
+  "capacity.recommended": "Recommended models",
+  "ago.s": "{n}s ago",
+  "ago.m": "{n}m ago",
+  "ago.h": "{n}h ago",
+  "ago.d": "{n}d ago",
+  // extension host
+  "ext.panelTitle": "AgentDeck",
+  "ext.status.running": "running",
+  "ext.status.ended": "ended",
+  "ext.capacity.within": "{running} running, within the safe limit ({safe}, max {max}).",
+  "ext.capacity.over": "{running} running exceeds the maximum ({max}): swap/OOM risk.",
+  "ext.capacity.warn": "{running} running exceeds the safe limit ({safe}); maximum is {max}.",
+} as const;
+
+export type StringKey = keyof typeof en;
+
+const vi: Record<StringKey, string> = {
+  "app.loading": "Đang tải...",
+  "app.refresh": "Làm mới",
+  "app.skipped": "Đã bỏ qua {n} dòng không đọc được.",
+  "overview.totalCost": "Tổng chi phí",
+  "overview.outputTokens": "Token đầu ra",
+  "overview.cacheRead": "Đọc cache",
+  "overview.runningSessions": "Phiên đang chạy",
+  "repos.title": "Theo repo",
+  "repos.empty": "Chưa có dữ liệu sử dụng.",
+  "repos.repo": "Repo",
+  "repos.today": "Hôm nay",
+  "repos.total": "Tổng",
+  "repos.cost": "Chi phí",
+  "repos.sessionsTip": "{n} phiên",
+  "repos.partialTip": "Một số model chưa biết chi phí",
+  "sessions.title": "Phiên",
+  "sessions.hint": "Gợi ý ngữ cảnh ở mức {compact}% (compact) / {warn}% (cảnh báo). Mặc định chưa được kiểm chứng; chỉnh trong cài đặt.",
+  "sessions.empty": "Chưa có phiên nào.",
+  "sessions.context": "Ngữ cảnh",
+  "sessions.contextTip": "{used} / {window} token",
+  "advice.warn": "Ngữ cảnh gần đầy: chạy /compact hoặc /clear ngay",
+  "advice.compact": "Nên chạy /compact",
+  "agents.title": "Subagent",
+  "agents.fallback": "agent",
+  "hardware.title": "Máy",
+  "hardware.cpuHistory": "Lịch sử CPU",
+  "capacity.title": "Năng lực",
+  "capacity.schema": "schema",
+  "capacity.noGpu": "không có GPU",
+  "capacity.ctx": "ctx",
+  "capacity.parallel": "Agent song song",
+  "capacity.safe": "an toàn",
+  "capacity.max": "tối đa",
+  "capacity.availableRam": "RAM khả dụng",
+  "capacity.perAgent": "mỗi agent",
+  "capacity.model": "Model",
+  "capacity.genTps": "gen t/s",
+  "capacity.ttft": "TTFT",
+  "capacity.peakRss": "RSS đỉnh",
+  "capacity.recommended": "Model đề xuất",
+  "ago.s": "{n} giây trước",
+  "ago.m": "{n} phút trước",
+  "ago.h": "{n} giờ trước",
+  "ago.d": "{n} ngày trước",
+  "ext.panelTitle": "AgentDeck",
+  "ext.status.running": "đang chạy",
+  "ext.status.ended": "đã kết thúc",
+  "ext.capacity.within": "{running} đang chạy, trong giới hạn an toàn ({safe}, tối đa {max}).",
+  "ext.capacity.over": "{running} đang chạy vượt mức tối đa ({max}): nguy cơ swap/OOM.",
+  "ext.capacity.warn": "{running} đang chạy vượt giới hạn an toàn ({safe}); tối đa là {max}.",
+};
+
+export const DICTIONARIES: Record<Lang, Record<StringKey, string>> = { en, vi };
+
+/** "auto" follows the VS Code UI language: vi* -> Vietnamese, anything else -> English. */
+export function resolveLang(setting: unknown, vscodeLanguage: string): Lang {
+  if (setting === "vi" || setting === "en") return setting;
+  return /^vi(-|$)/i.test(vscodeLanguage) ? "vi" : "en";
+}
+
+export function t(lang: Lang, key: StringKey, vars?: Record<string, string | number>): string {
+  const raw = DICTIONARIES[lang][key];
+  return vars ? raw.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : raw;
+}
+
+export const localeOf = (lang: Lang): string => (lang === "vi" ? "vi-VN" : "en-US");
+
+/** Session label: "Name (shortid)", or just the short id when the session has no name. */
+export function sessionLabel(sessionId: string, name: string): string {
+  const id = sessionId.slice(0, 8);
+  const n = name.trim();
+  return n ? `${n} (${id})` : id;
+}

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { type Lang, t } from "../i18n/strings";
 import type { CapacityResultRow, CapacityState, CapacityView } from "../shared/protocol";
 
 // Reader for llm-bench capacity.json, schema v1 (llm-bench repo: schema/capacity.schema.json,
@@ -122,17 +123,17 @@ export async function readCapacityFile(path: string): Promise<CapacityState> {
 }
 
 /** Compares the number of running agent processes (live sessions) with parallelAgents.safe/max. */
-export function withAgentWarning(state: CapacityState, running: number): CapacityState {
+export function withAgentWarning(state: CapacityState, running: number, lang: Lang = "en"): CapacityState {
   if (state.kind !== "ok" || !state.view.parallelAgents) return state;
   const { safe, max } = state.view.parallelAgents;
   let level: "ok" | "warn" | "over" = "ok";
-  let message = `${running} running, within the safe limit (${safe}, max ${max}).`;
+  let message = t(lang, "ext.capacity.within", { running, safe, max });
   if (running > max) {
     level = "over";
-    message = `${running} running exceeds the maximum (${max}): swap/OOM risk.`;
+    message = t(lang, "ext.capacity.over", { running, max });
   } else if (running > safe) {
     level = "warn";
-    message = `${running} running exceeds the safe limit (${safe}); maximum is ${max}.`;
+    message = t(lang, "ext.capacity.warn", { running, safe, max });
   }
   return { kind: "ok", view: { ...state.view, agentWarning: { level, running, message } } };
 }

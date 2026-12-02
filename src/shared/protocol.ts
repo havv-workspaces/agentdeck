@@ -1,3 +1,5 @@
+import type { Lang } from "../i18n/strings";
+
 // Data contract between the extension host and the webview. Numbers/status only, never content.
 
 export interface Tokens {
@@ -30,6 +32,8 @@ export interface RepoRow {
 
 export interface SessionRow {
   sessionId: string;
+  /** display name from sessions/*.json `name`; local display only, "" when absent. Never log or persist. */
+  name: string;
   repo: string;
   model: string;
   /** status from sessions/*.json, "ended" when the process is gone, "" when unknown */
@@ -107,6 +111,8 @@ export type CapacityState =
   | { kind: "ok"; view: CapacityView };
 
 export interface Snapshot {
+  /** resolved UI language (setting agentdeck.language + VS Code language) */
+  lang: Lang;
   generatedAt: number;
   repos: RepoRow[];
   sessions: SessionRow[];

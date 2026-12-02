@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
+import { type Lang, resolveLang } from "../i18n/strings";
 import type { CapacityState, HostToWebview, Snapshot, WebviewToHost } from "../shared/protocol";
 import { RepoAssigner, loadSubmodules } from "./assign";
 import { readCapacityFile, withAgentWarning } from "./capacity";
@@ -42,6 +43,11 @@ export class Controller implements vscode.Disposable {
     this.timer = setInterval(() => {
       if (this.anyVisible()) void this.post();
     }, SAMPLE_MS);
+  }
+
+  /** Resolved UI language from agentdeck.language ("auto" follows the VS Code language). */
+  lang(): Lang {
+    return resolveLang(this.cfg().get<string>("language"), vscode.env.language);
   }
 
   private cfg() {
@@ -110,7 +116,8 @@ export class Controller implements vscode.Disposable {
       }),
       pricing: normalizePricing(cfg.get("pricing")),
       hardware: this.sampler.sample(),
-      capacity: (running) => withAgentWarning(capacity, running),
+      capacity: (running) => withAgentWarning(capacity, running, this.lang()),
+      lang: this.lang(),
       isAlive: pidAlive,
       now: Date.now(),
     });

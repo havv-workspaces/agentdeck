@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "../src/shared/**/*.ts", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "../src/shared/**/*.ts", "../src/i18n/**/*.ts", "vite.config.ts"]
 }

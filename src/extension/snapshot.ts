@@ -1,3 +1,4 @@
+import type { Lang } from "../i18n/strings";
 import type {
   AgentRow,
   CapacityState,
@@ -32,6 +33,7 @@ export interface SnapshotInput {
   /** produced by the capacity reader; receives the running-agent count to compare against */
   capacity: (runningAgents: number) => CapacityState;
   isAlive: (pid: number) => boolean;
+  lang?: Lang;
   now: number;
 }
 
@@ -124,6 +126,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
     addTokens(totals, s.tokens);
     sessions.push({
       sessionId: s.sessionId,
+      name: file?.name ?? "",
       repo,
       model: s.model,
       status: alive ? file?.status || "running" : file ? "ended" : "",
@@ -143,6 +146,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
     if (alive) running++;
     sessions.push({
       sessionId: f.sessionId,
+      name: f.name,
       repo: assigner.assign(f.cwd),
       model: "",
       status: alive ? f.status || "running" : "ended",
@@ -173,6 +177,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
   agents.sort((a, b) => Number(a.finished) - Number(b.finished) || b.lastActivity - a.lastActivity);
 
   return {
+    lang: inp.lang ?? "en",
     generatedAt: inp.now,
     repos: [...repos.values()].sort((a, b) => b.costUSD - a.costUSD || b.total.output - a.total.output),
     sessions: sessions.slice(0, 50),

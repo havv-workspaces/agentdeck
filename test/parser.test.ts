@@ -47,10 +47,13 @@ describe("parseLine", () => {
       cwd: "c",
       status: "busy",
       name: "SENTINEL_NAME",
+      nameSource: "SENTINEL_NS",
       messagingSocketPath: "SENTINEL_SOCKET",
       peerFeatures: { a: "SENTINEL_X" },
     });
-    expect(JSON.stringify(s)).not.toContain("SENTINEL");
+    expect(s?.name).toBe("SENTINEL_NAME"); // display-only, approved by the user
+    expect(JSON.stringify({ ...s, name: "" })).not.toContain("SENTINEL");
+    expect(JSON.stringify(s)).not.toContain("nameSource");
     expect(s?.status).toBe("busy");
     const m = pickSubagentMeta({ agentType: "Explore", description: "SENTINEL_DESC", toolUseId: "SENTINEL_T", finished: true });
     expect(JSON.stringify(m)).not.toContain("SENTINEL");

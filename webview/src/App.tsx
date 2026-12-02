@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   AgentRow,
   CapacityState,
@@ -11,12 +11,19 @@ import type {
   Tokens,
   WebviewToHost,
 } from "../../src/shared/protocol";
-import { adviceFor, fmtAgo, fmtBytes, fmtTokens, fmtUSD, shortId } from "./format";
+import { type Lang, type StringKey, sessionLabel, t as tr } from "../../src/i18n/strings";
+import { adviceFor, fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "./format";
 
 declare function acquireVsCodeApi(): { postMessage(m: WebviewToHost): void };
 const vscode = acquireVsCodeApi();
 
+type T = (key: StringKey, vars?: Record<string, string | number>) => string;
+type P = { lang: Lang; t: T };
+
+const shortId = (id: string) => id.slice(0, 8);
 const sumTokens = (t: Tokens) => t.input + t.output + t.cacheRead + t.cacheWrite;
+const statusText = (status: string, t: T): string =>
+  status === "running" ? t("ext.status.running") : status === "ended" ? t("ext.status.ended") : status || "-";
 
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -34,32 +41,34 @@ export function App() {
     return () => window.removeEventListener("message", onMsg);
   }, []);
 
-  if (!snap) return <p className="muted pad">Loading...</p>;
+  if (!snap) return <p className="muted pad">{tr("en", "app.loading")}</p>;
+  const lang = snap.lang;
+  const t: T = (key, vars) => tr(lang, key, vars);
   return (
     <main>
       <header className="row between">
         <h1>AgentDeck</h1>
-        <button onClick={() => vscode.postMessage({ type: "refresh" })}>Refresh</button>
+        <button onClick={() => vscode.postMessage({ type: "refresh" })}>{t("app.refresh")}</button>
       </header>
-      <Overview snap={snap} />
-      <Repos rows={snap.repos} />
-      <Sessions rows={snap.sessions} thresholds={snap.thresholds} now={snap.generatedAt} />
-      <Agents rows={snap.agents} now={snap.generatedAt} />
-      <Hardware hw={snap.hardware} cpu={cpu} />
-      <Capacity state={snap.capacity} />
-      {snap.skippedLines > 0 && <p className="muted">{snap.skippedLines} unreadable lines skipped.</p>}
+      <Overview snap={snap} lang={lang} t={t} />
+      <Repos rows={snap.repos} lang={lang} t={t} />
+      <Sessions rows={snap.sessions} thresholds={snap.thresholds} now={snap.generatedAt} lang={lang} t={t} />
+      <Agents rows={snap.agents} now={snap.generatedAt} lang={lang} t={t} />
+      <Hardware hw={snap.hardware} cpu={cpu} lang={lang} t={t} />
+      <Capacity state={snap.capacity} lang={lang} t={t} />
+      {snap.skippedLines > 0 && <p className="muted">{t("app.skipped", { n: fmtNum(snap.skippedLines, lang) })}</p>}
     </main>
   );
 }
 
-function Overview({ snap }: { snap: Snapshot }) {
-  const t = snap.totals;
+function Overview({ snap, lang, t }: { snap: Snapshot } & P) {
+  const tot = snap.totals;
   return (
     <section className="cards">
-      <Card label="Total cost" value={fmtUSD(t.costUSD)} />
-      <Card label="Output tokens" value={fmtTokens(t.tokens.output)} />
-      <Card label="Cache read" value={fmtTokens(t.tokens.cacheRead)} />
-      <Card label="Running sessions" value={String(t.runningSessions)} />
+      <Card label={t("overview.totalCost")} value={fmtUSD(tot.costUSD, false, lang)} />
+      <Card label={t("overview.outputTokens")} value={fmtTokens(tot.tokens.output, lang)} />
+      <Card label={t("overview.cacheRead")} value={fmtTokens(tot.tokens.cacheRead, lang)} />
+      <Card label={t("overview.runningSessions")} value={fmtNum(tot.runningSessions, lang)} />
     </section>
   );
 }
@@ -71,30 +80,30 @@ const Card = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-function Repos({ rows }: { rows: RepoRow[] }) {
+function Repos({ rows, lang, t }: { rows: RepoRow[] } & P) {
   return (
     <section>
-      <h2>By repo</h2>
+      <h2>{t("repos.title")}</h2>
       {rows.length === 0 ? (
-        <p className="muted">No usage found.</p>
+        <p className="muted">{t("repos.empty")}</p>
       ) : (
         <table>
           <thead>
             <tr>
-              <th>Repo</th>
-              <th className="num">Today</th>
-              <th className="num">Total</th>
-              <th className="num">Cost</th>
+              <th>{t("repos.repo")}</th>
+              <th className="num">{t("repos.today")}</th>
+              <th className="num">{t("repos.total")}</th>
+              <th className="num">{t("repos.cost")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.label}>
-                <td title={`${r.sessions} sessions`}>{r.label}</td>
-                <td className="num">{fmtTokens(sumTokens(r.today))}</td>
-                <td className="num">{fmtTokens(sumTokens(r.total))}</td>
-                <td className="num" title={r.costPartial ? "Some model costs are unknown" : undefined}>
-                  {fmtUSD(r.costUSD, r.costEstimated)}
+                <td title={t("repos.sessionsTip", { n: r.sessions })}>{r.label}</td>
+                <td className="num">{fmtTokens(sumTokens(r.today), lang)}</td>
+                <td className="num">{fmtTokens(sumTokens(r.total), lang)}</td>
+                <td className="num" title={r.costPartial ? t("repos.partialTip") : undefined}>
+                  {fmtUSD(r.costUSD, r.costEstimated, lang)}
                   {r.costPartial ? "+" : ""}
                 </td>
               </tr>
@@ -106,40 +115,50 @@ function Repos({ rows }: { rows: RepoRow[] }) {
   );
 }
 
-function Sessions({ rows, thresholds, now }: { rows: SessionRow[]; thresholds: Snapshot["thresholds"]; now: number }) {
+function Sessions({
+  rows,
+  thresholds,
+  now,
+  lang,
+  t,
+}: { rows: SessionRow[]; thresholds: Snapshot["thresholds"]; now: number } & P) {
   return (
     <section>
-      <h2>Sessions</h2>
-      <p className="muted small">
-        Context advice at {thresholds.compact}% (compact) / {thresholds.warn}% (warn). Defaults are unverified; set in
-        settings.
-      </p>
+      <h2>{t("sessions.title")}</h2>
+      <p className="muted small">{t("sessions.hint", { compact: thresholds.compact, warn: thresholds.warn })}</p>
       {rows.length === 0 ? (
-        <p className="muted">No sessions.</p>
+        <p className="muted">{t("sessions.empty")}</p>
       ) : (
         <ul className="list">
           {rows.map((s) => (
             <li key={s.sessionId}>
               <div className="row between">
                 <span>
-                  <span className={`dot ${s.alive ? "on" : "off"}`} /> {shortId(s.sessionId)} · {s.repo}
+                  <span className={`dot ${s.alive ? "on" : "off"}`} /> {sessionLabel(s.sessionId, s.name)} · {s.repo}
                 </span>
                 <span className="muted small">
-                  {s.status || "-"} · {fmtAgo(s.lastActivity, now)}
+                  {statusText(s.status, t)} · {fmtAgo(s.lastActivity, now, lang)}
                 </span>
               </div>
               <div className="row between small muted">
                 <span>{s.model || "-"}</span>
-                <span>{fmtUSD(s.costUSD, s.costEstimated)}</span>
+                <span>{fmtUSD(s.costUSD, s.costEstimated, lang)}</span>
               </div>
               {s.context && (
-                <div title={`${s.context.used} / ${s.context.window} tokens`}>
+                <div
+                  title={t("sessions.contextTip", {
+                    used: fmtNum(s.context.used, lang),
+                    window: fmtNum(s.context.window, lang),
+                  })}
+                >
                   <div className="bar">
                     <div className={`fill ${s.context.level}`} style={{ width: `${Math.min(100, s.context.percent)}%` }} />
                   </div>
                   <div className="small">
-                    Context {s.context.percent.toFixed(0)}%{" "}
-                    {s.context.level !== "ok" && <strong className={`advice ${s.context.level}`}>{adviceFor(s.context.level)}</strong>}
+                    {t("sessions.context")} {fmtNum(s.context.percent, lang)}%{" "}
+                    {s.context.level !== "ok" && (
+                      <strong className={`advice ${s.context.level}`}>{adviceFor(s.context.level, lang)}</strong>
+                    )}
                   </div>
                 </div>
               )}
@@ -151,19 +170,20 @@ function Sessions({ rows, thresholds, now }: { rows: SessionRow[]; thresholds: S
   );
 }
 
-function Agents({ rows, now }: { rows: AgentRow[]; now: number }) {
+function Agents({ rows, now, lang, t }: { rows: AgentRow[]; now: number } & P) {
   if (rows.length === 0) return null;
   return (
     <section>
-      <h2>Subagents</h2>
+      <h2>{t("agents.title")}</h2>
       <ul className="list">
         {rows.map((a) => (
           <li key={`${a.sessionId}/${a.agentId}`} className="row between">
             <span>
-              <span className={`dot ${a.finished ? "off" : "on"}`} /> {a.agentType || "agent"} · {shortId(a.agentId)}
+              <span className={`dot ${a.finished ? "off" : "on"}`} /> {a.agentType || t("agents.fallback")} ·{" "}
+              {shortId(a.agentId)}
             </span>
             <span className="muted small">
-              {fmtTokens(sumTokens(a.tokens))} · {fmtAgo(a.lastActivity, now)}
+              {fmtTokens(sumTokens(a.tokens), lang)} · {fmtAgo(a.lastActivity, now, lang)}
             </span>
           </li>
         ))}
@@ -172,43 +192,43 @@ function Agents({ rows, now }: { rows: AgentRow[]; now: number }) {
   );
 }
 
-function Hardware({ hw, cpu }: { hw: HardwareInfo; cpu: number[] }) {
+function Hardware({ hw, cpu, lang, t }: { hw: HardwareInfo; cpu: number[] } & P) {
   const used = hw.ramTotal - hw.ramFree;
   const pct = hw.ramTotal ? (used / hw.ramTotal) * 100 : 0;
   return (
     <section>
-      <h2>Machine</h2>
+      <h2>{t("hardware.title")}</h2>
       <div className="small">
-        RAM {fmtBytes(used)} / {fmtBytes(hw.ramTotal)} ({pct.toFixed(0)}%)
+        RAM {fmtBytes(used, lang)} / {fmtBytes(hw.ramTotal, lang)} ({fmtNum(pct, lang)}%)
       </div>
       <div className="bar">
         <div className={`fill ${pct >= 90 ? "warn" : pct >= 75 ? "compact" : "ok"}`} style={{ width: `${pct}%` }} />
       </div>
-      <div className="small">CPU {hw.cpuPercent === null ? "..." : `${hw.cpuPercent.toFixed(0)}%`}</div>
-      <Spark values={cpu} />
+      <div className="small">CPU {hw.cpuPercent === null ? "..." : `${fmtNum(hw.cpuPercent, lang)}%`}</div>
+      <Spark values={cpu} label={t("hardware.cpuHistory")} />
       <div className="small muted">GPU {hw.gpu}</div>
     </section>
   );
 }
 
-function Spark({ values }: { values: number[] }) {
+function Spark({ values, label }: { values: number[]; label: string }) {
   if (values.length < 2) return null;
   const w = 200;
   const h = 32;
   const pts = values.map((v, i) => `${((i / 59) * w).toFixed(1)},${(h - (v / 100) * h).toFixed(1)}`).join(" ");
   return (
-    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label="CPU history">
+    <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={label}>
       <polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );
 }
 
-function Capacity({ state }: { state: CapacityState }) {
+function Capacity({ state, lang, t }: { state: CapacityState } & P) {
   if (state.kind === "hidden") return null;
   if (state.kind === "unsupported") {
     return (
       <section>
-        <h2>Capacity</h2>
+        <h2>{t("capacity.title")}</h2>
         <p className="muted">{state.reason}</p>
       </section>
     );
@@ -217,25 +237,25 @@ function Capacity({ state }: { state: CapacityState }) {
   const pa = v.parallelAgents;
   return (
     <section>
-      <h2>Capacity</h2>
+      <h2>{t("capacity.title")}</h2>
       <p className="muted small">
-        {v.tool} · schema {v.schemaVersion} · {v.generatedAt}
+        {v.tool} · {t("capacity.schema")} {v.schemaVersion} · {fmtDateTime(v.generatedAt, lang)}
       </p>
       <div className="small">
         {v.machine.os} · {v.machine.cpuModel} ({v.machine.physicalCores}C/{v.machine.logicalCores}T) · RAM{" "}
-        {fmtBytes(v.machine.totalBytes)}
-        {v.machine.gpus.length ? " · " + v.machine.gpus.map((g) => g.name).join(", ") : " · no GPU"}
+        {fmtBytes(v.machine.totalBytes, lang)}
+        {v.machine.gpus.length ? " · " + v.machine.gpus.map((g) => g.name).join(", ") : " · " + t("capacity.noGpu")}
       </div>
       <div className="small muted">
-        {v.runtime.name} {v.runtime.version} ({v.runtime.backend}){v.runtime.nCtx ? ` · ctx ${v.runtime.nCtx}` : ""}
+        {v.runtime.name} {v.runtime.version} ({v.runtime.backend})
+        {v.runtime.nCtx ? ` · ${t("capacity.ctx")} ${fmtNum(v.runtime.nCtx, lang)}` : ""}
       </div>
-      {v.agentWarning && (
-        <p className={`banner ${v.agentWarning.level}`}>{v.agentWarning.message}</p>
-      )}
+      {v.agentWarning && <p className={`banner ${v.agentWarning.level}`}>{v.agentWarning.message}</p>}
       {pa && (
         <p className="small">
-          Parallel agents: safe <strong>{pa.safe}</strong>, max <strong>{pa.max}</strong> (available RAM{" "}
-          {fmtBytes(pa.availableRamBytes)}, ~{fmtBytes(pa.agentRssBytes)} per agent)
+          {t("capacity.parallel")}: {t("capacity.safe")} <strong>{pa.safe}</strong>, {t("capacity.max")}{" "}
+          <strong>{pa.max}</strong> ({t("capacity.availableRam")} {fmtBytes(pa.availableRamBytes, lang)}, ~
+          {fmtBytes(pa.agentRssBytes, lang)} {t("capacity.perAgent")})
           {pa.basis ? <span className="muted"> — {pa.basis}</span> : null}
         </p>
       )}
@@ -243,10 +263,10 @@ function Capacity({ state }: { state: CapacityState }) {
         <table>
           <thead>
             <tr>
-              <th>Model</th>
-              <th className="num">gen t/s</th>
-              <th className="num">TTFT</th>
-              <th className="num">Peak RSS</th>
+              <th>{t("capacity.model")}</th>
+              <th className="num">{t("capacity.genTps")}</th>
+              <th className="num">{t("capacity.ttft")}</th>
+              <th className="num">{t("capacity.peakRss")}</th>
             </tr>
           </thead>
           <tbody>
@@ -256,9 +276,9 @@ function Capacity({ state }: { state: CapacityState }) {
                   {r.model} {r.quant}
                   {r.status !== "ok" ? ` (${r.status})` : ""}
                 </td>
-                <td className="num">{r.genTokensPerSec?.toFixed(1) ?? "-"}</td>
-                <td className="num">{r.ttftMs !== undefined ? `${r.ttftMs.toFixed(0)} ms` : "-"}</td>
-                <td className="num">{r.peakRssBytes !== undefined ? fmtBytes(r.peakRssBytes) : "-"}</td>
+                <td className="num">{r.genTokensPerSec !== undefined ? fmtNum(r.genTokensPerSec, lang, 1) : "-"}</td>
+                <td className="num">{r.ttftMs !== undefined ? `${fmtNum(r.ttftMs, lang)} ms` : "-"}</td>
+                <td className="num">{r.peakRssBytes !== undefined ? fmtBytes(r.peakRssBytes, lang) : "-"}</td>
               </tr>
             ))}
           </tbody>
@@ -266,7 +286,7 @@ function Capacity({ state }: { state: CapacityState }) {
       )}
       {v.models.length > 0 && (
         <>
-          <h3>Recommended models</h3>
+          <h3>{t("capacity.recommended")}</h3>
           <ul className="list">
             {v.models.map((m, i) => (
               <li key={i} className="small">

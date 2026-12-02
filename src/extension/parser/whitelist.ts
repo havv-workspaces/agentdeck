@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 
 // Whitelisted fields of ~/.claude/sessions/*.json and projects/**/subagents/*.meta.json.
-// See docs/design.md section 4. Everything else (name, messagingSocketPath, description...) is dropped.
+// See docs/design.md section 4. Everything else (nameSource, messagingSocketPath, description...) is dropped.
+// `name` is read for local display only (webview session label); never log it or put it in errors.
 
 export interface SessionFile {
   pid: number;
   sessionId: string;
+  name: string;
   cwd: string;
   status: string;
   startedAt: number;
@@ -35,6 +37,7 @@ export function pickSession(raw: unknown): SessionFile | null {
   return {
     pid: n(j.pid),
     sessionId,
+    name: s(j.name),
     cwd: s(j.cwd),
     status: s(j.status),
     startedAt: n(j.startedAt),

@@ -1,0 +1,15 @@
+{
+  "view.usage": "Sử dụng",
+  "cmd.openPanel": "AgentDeck: Mở bảng điều khiển",
+  "cmd.refresh": "AgentDeck: Làm mới",
+  "setting.language": "Ngôn ngữ giao diện. auto = theo ngôn ngữ VS Code (tiếng Việt nếu là vi, còn lại tiếng Anh). Đổi là áp dụng ngay cho các view đang mở. Tên lệnh và tên setting thì theo ngôn ngữ hiển thị của VS Code.",
+  "setting.language.auto": "Theo ngôn ngữ VS Code",
+  "setting.language.vi": "Tiếng Việt",
+  "setting.language.en": "English",
+  "setting.claudeDir": "Thư mục dữ liệu Claude Code. Để trống = ~/.claude.",
+  "setting.repos": "Ghi đè đường dẫn repo dùng để gom mức sử dụng. Để trống = các submodule trong .gitmodules của workspace đang mở.",
+  "setting.capacityPath": "Đường dẫn tuỳ chọn tới file capacity.json. Để trống hoặc file không có = ẩn khối này.",
+  "setting.contextThresholds": "Ngưỡng % ngữ cảnh: >= compact gợi ý /compact, >= warn là cảnh báo mạnh. Mặc định chưa được kiểm chứng.",
+  "setting.contextWindows": "Kích thước cửa sổ ngữ cảnh (token) theo tiền tố tên model; khoá 'default' là giá trị dự phòng. Mặc định chưa được kiểm chứng.",
+  "setting.pricing": "USD trên một triệu token theo model, chỉ dùng khi Claude Code báo hasUnknownModelCost. Ví dụ: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}"
+}

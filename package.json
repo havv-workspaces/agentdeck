@@ -31,7 +31,7 @@
       "agentdeck": [
         {
           "id": "agentdeck.sidebar",
-          "name": "Usage",
+          "name": "%view.usage%",
           "type": "webview"
         }
       ]
@@ -39,20 +39,27 @@
     "commands": [
       {
         "command": "agentdeck.openPanel",
-        "title": "AgentDeck: Open Panel"
+        "title": "%cmd.openPanel%"
       },
       {
         "command": "agentdeck.refresh",
-        "title": "AgentDeck: Refresh"
+        "title": "%cmd.refresh%"
       }
     ],
     "configuration": {
       "title": "AgentDeck",
       "properties": {
+        "agentdeck.language": {
+          "type": "string",
+          "enum": ["auto", "vi", "en"],
+          "enumDescriptions": ["%setting.language.auto%", "%setting.language.vi%", "%setting.language.en%"],
+          "default": "auto",
+          "description": "%setting.language%"
+        },
         "agentdeck.claudeDir": {
           "type": "string",
           "default": "",
-          "description": "Claude Code data directory. Empty = ~/.claude."
+          "description": "%setting.claudeDir%"
         },
         "agentdeck.repos": {
           "type": "array",
@@ -60,12 +67,12 @@
             "type": "string"
           },
           "default": [],
-          "description": "Override repo paths used to group usage. Empty = submodules from .gitmodules of the open workspace."
+          "description": "%setting.repos%"
         },
         "agentdeck.capacityPath": {
           "type": "string",
           "default": "",
-          "description": "Optional path to a capacity.json file. Empty or missing file = block hidden."
+          "description": "%setting.capacityPath%"
         },
         "agentdeck.contextThresholds": {
           "type": "object",
@@ -73,19 +80,19 @@
             "compact": 70,
             "warn": 85
           },
-          "description": "Context usage percent thresholds: >= compact suggests /compact, >= warn is a strong warning. Defaults are unverified."
+          "description": "%setting.contextThresholds%"
         },
         "agentdeck.contextWindows": {
           "type": "object",
           "default": {
             "default": 200000
           },
-          "description": "Context window size in tokens by model-name prefix; key 'default' is the fallback. Defaults are unverified."
+          "description": "%setting.contextWindows%"
         },
         "agentdeck.pricing": {
           "type": "object",
           "default": {},
-          "description": "USD per million tokens by model, used only when Claude Code reports hasUnknownModelCost. Example: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}"
+          "description": "%setting.pricing%"
         }
       }
     }
@@ -96,7 +103,7 @@
     "build:web": "vite build --config webview/vite.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p webview/tsconfig.json",
     "test": "vitest run",
-    "package": "pnpm build && vsce package --no-dependencies --allow-missing-repository --out agentdeck-0.1.0.vsix"
+    "package": "pnpm build && vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links --out agentdeck-0.1.0.vsix"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

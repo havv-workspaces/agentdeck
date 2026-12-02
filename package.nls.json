@@ -1,0 +1,15 @@
+{
+  "view.usage": "Usage",
+  "cmd.openPanel": "AgentDeck: Open Panel",
+  "cmd.refresh": "AgentDeck: Refresh",
+  "setting.language": "UI language. auto = follow the VS Code language (Vietnamese when it is vi, English otherwise). Changes apply live in open views. Command and setting names follow the VS Code display language instead.",
+  "setting.language.auto": "Follow the VS Code language",
+  "setting.language.vi": "Vietnamese",
+  "setting.language.en": "English",
+  "setting.claudeDir": "Claude Code data directory. Empty = ~/.claude.",
+  "setting.repos": "Override repo paths used to group usage. Empty = submodules from .gitmodules of the open workspace.",
+  "setting.capacityPath": "Optional path to a capacity.json file. Empty or missing file = block hidden.",
+  "setting.contextThresholds": "Context usage percent thresholds: >= compact suggests /compact, >= warn is a strong warning. Defaults are unverified.",
+  "setting.contextWindows": "Context window size in tokens by model-name prefix; key 'default' is the fallback. Defaults are unverified.",
+  "setting.pricing": "USD per million tokens by model, used only when Claude Code reports hasUnknownModelCost. Example: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}"
+}
