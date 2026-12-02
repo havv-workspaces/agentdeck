@@ -1,0 +1,115 @@
+{
+  "name": "agentdeck",
+  "displayName": "AgentDeck",
+  "description": "Claude Code usage (tokens, cost, context), running agents and machine RAM/CPU per repo.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "UNLICENSED",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "agentdeck",
+          "title": "AgentDeck",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "agentdeck": [
+        {
+          "id": "agentdeck.sidebar",
+          "name": "Usage",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "agentdeck.openPanel",
+        "title": "AgentDeck: Open Panel"
+      },
+      {
+        "command": "agentdeck.refresh",
+        "title": "AgentDeck: Refresh"
+      }
+    ],
+    "configuration": {
+      "title": "AgentDeck",
+      "properties": {
+        "agentdeck.claudeDir": {
+          "type": "string",
+          "default": "",
+          "description": "Claude Code data directory. Empty = ~/.claude."
+        },
+        "agentdeck.repos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Override repo paths used to group usage. Empty = submodules from .gitmodules of the open workspace."
+        },
+        "agentdeck.capacityPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to a capacity.json file. Empty or missing file = block hidden."
+        },
+        "agentdeck.contextThresholds": {
+          "type": "object",
+          "default": {
+            "compact": 70,
+            "warn": 85
+          },
+          "description": "Context usage percent thresholds: >= compact suggests /compact, >= warn is a strong warning. Defaults are unverified."
+        },
+        "agentdeck.contextWindows": {
+          "type": "object",
+          "default": {
+            "default": 200000
+          },
+          "description": "Context window size in tokens by model-name prefix; key 'default' is the fallback. Defaults are unverified."
+        },
+        "agentdeck.pricing": {
+          "type": "object",
+          "default": {},
+          "description": "USD per million tokens by model, used only when Claude Code reports hasUnknownModelCost. Example: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "pnpm build:host && pnpm build:web",
+    "build:host": "node scripts/build-host.mjs",
+    "build:web": "vite build --config webview/vite.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p webview/tsconfig.json",
+    "test": "vitest run",
+    "package": "pnpm build && vsce package --no-dependencies --allow-missing-repository --out agentdeck-0.1.0.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@types/vscode": "^1.90.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.24.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.0"
+  }
+}
