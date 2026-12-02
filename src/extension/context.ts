@@ -3,7 +3,7 @@ import type { ContextInfo } from "../shared/protocol";
 // DEFAULTS ARE UNVERIFIED: thresholds and window sizes are not present in the jsonl data.
 // They are user-configurable (agentdeck.contextThresholds / agentdeck.contextWindows).
 export const DEFAULT_THRESHOLDS = { compact: 70, warn: 85 };
-export const DEFAULT_WINDOWS: Record<string, number> = { default: 200000 };
+export const DEFAULT_WINDOWS: Record<string, number> = { default: 1000000 };
 
 export interface ContextSettings {
   thresholds: { compact: number; warn: number };

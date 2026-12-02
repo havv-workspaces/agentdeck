@@ -83,7 +83,7 @@ const en = {
   "ext.lang.pick": "AgentDeck language",
   "ext.lang.auto": "Auto (follow VS Code)",
   "advice.ok": "Context OK, no action needed",
-  "sessions.windowAssumed": "Window assumed {window} tokens (unverified): set agentdeck.contextWindows",
+  "sessions.windowAssumed": "Window assumed {window} tokens (unverified); for a 200K model set agentdeck.contextWindows",
   "app.language": "Language",
   "sessions.noContext": "No context data yet",
 } as const;
@@ -167,7 +167,7 @@ const vi: Record<StringKey, string> = {
   "ext.lang.pick": "Ngôn ngữ AgentDeck",
   "ext.lang.auto": "Tự động (theo VS Code)",
   "advice.ok": "Ngữ cảnh ổn, chưa cần làm gì",
-  "sessions.windowAssumed": "Cửa sổ giả định {window} token (chưa xác nhận): chỉnh agentdeck.contextWindows",
+  "sessions.windowAssumed": "Cửa sổ giả định {window} token (chưa xác nhận); model 200K thì đặt agentdeck.contextWindows",
   "app.language": "Ngôn ngữ",
   "sessions.noContext": "Chưa có dữ liệu ngữ cảnh",
 };

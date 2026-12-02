@@ -84,7 +84,7 @@ Token gán theo `cwd` của TỪNG dòng; chi phí (cấp phiên) gán theo `cwd
 ## 8. % ngữ cảnh và khuyến nghị compact/clear
 
 - Ngữ cảnh dùng của phiên = `input_tokens + cache_read_input_tokens + cache_creation_input_tokens` của lần gọi `assistant` mới nhất không-sidechain.
-- % = dùng / cửa sổ ngữ cảnh; cửa sổ theo model trong `agentdeck.contextWindows` (khớp tiền tố tên model, mặc định `default: 200000`).
+- % = dùng / cửa sổ ngữ cảnh; cửa sổ theo model trong `agentdeck.contextWindows` (khớp khi tên model chứa khoá, mặc định `default: 1000000`; model 200K cần đặt riêng).
 - Ngưỡng `agentdeck.contextThresholds`: `compact` 70, `warn` 85. `>= compact` -> "nên /compact"; `>= warn` -> cảnh báo mạnh "/compact hoặc /clear ngay".
 - CHƯA KIỂM CHỨNG: ngưỡng mặc định và kích thước cửa sổ từng model (không có trong jsonl). Chỉnh trong settings.
 
@@ -128,11 +128,11 @@ Mã: `src/extension/updater/core.ts` (thuần, không import vscode, I/O truyề
 
 ## 12c. Ngữ cảnh, ngôn ngữ
 
-Mỗi phiên có dữ liệu usage luôn hiện thanh % ngữ cảnh + dòng khuyến nghị (kể cả mức ổn "Context OK"); phiên chưa có usage hiện "Chưa có dữ liệu ngữ cảnh". `agentdeck.contextWindows` khớp khi tên model CHỨA khoá (khoá dài nhất thắng), vd `{"default":200000,"sonnet-5":1000000}`; không khớp khoá nào thì dùng `default` và UI ghi chú cửa sổ giả định chưa xác nhận. Nút `VI | EN` ở header webview ghi `agentdeck.language` (Global); lệnh `AgentDeck: Language / Ngôn ngữ` mở QuickPick vi/en/auto.
+Mỗi phiên có dữ liệu usage luôn hiện thanh % ngữ cảnh + dòng khuyến nghị (kể cả mức ổn "Context OK"); phiên chưa có usage hiện "Chưa có dữ liệu ngữ cảnh". `agentdeck.contextWindows` khớp khi tên model CHỨA khoá (khoá dài nhất thắng), vd `{"default":1000000,"haiku":200000}` (mặc định 1.000.000; model 200K cần đặt riêng); không khớp khoá nào thì dùng `default` và UI ghi chú cửa sổ giả định chưa xác nhận. Nút `VI | EN` ở header webview ghi `agentdeck.language` (Global); lệnh `AgentDeck: Language / Ngôn ngữ` mở QuickPick vi/en/auto.
 
 ## 13. Cần user xác nhận
 
 1. Whitelist `sessions/*.json` và `subagents/*.meta.json` (mục 4).
-2. Ngưỡng 70/85 và cửa sổ ngữ cảnh mặc định 200000 (chưa kiểm chứng).
+2. Ngưỡng 70/85 và cửa sổ ngữ cảnh mặc định 1000000 (user chọn, chưa kiểm chứng cho từng model).
 3. Chi phí subagent có nằm trong `cost-state` không (cần đối chiếu thủ công).
 4. Chi phí phiên gán cho repo theo `cwd` mới nhất (phiên đổi `cwd` giữa chừng sẽ lệch).

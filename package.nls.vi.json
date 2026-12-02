@@ -10,7 +10,7 @@
   "setting.repos": "Ghi đè đường dẫn repo dùng để gom mức sử dụng. Để trống = các submodule trong .gitmodules của workspace đang mở.",
   "setting.capacityPath": "Đường dẫn tuỳ chọn tới file capacity.json. Để trống hoặc file không có = ẩn khối này.",
   "setting.contextThresholds": "Ngưỡng % ngữ cảnh: >= compact gợi ý /compact, >= warn là cảnh báo mạnh. Mặc định chưa được kiểm chứng.",
-  "setting.contextWindows": "Kích thước cửa sổ ngữ cảnh (token) theo tên model; khoá khớp khi tên model chứa nó (khoá dài nhất thắng, vd {\"default\": 200000, \"sonnet-5\": 1000000}); khoá 'default' là dự phòng và được ghi chú là chưa xác nhận trên giao diện.",
+  "setting.contextWindows": "Kích thước cửa sổ ngữ cảnh (token) theo tên model; khoá khớp khi tên model chứa nó (khoá dài nhất thắng, vd {\"default\": 1000000, \"haiku\": 200000}); khoá 'default' (mặc định 1.000.000) là dự phòng và được ghi chú là chưa xác nhận trên giao diện. Model có cửa sổ 200K cần đặt mục tương ứng ở đây.",
   "setting.pricing": "USD trên một triệu token theo model, chỉ dùng khi Claude Code báo hasUnknownModelCost. Ví dụ: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}",
   "cmd.setGithubToken": "AgentDeck: Đặt GitHub Token",
   "setting.update.mode": "Tự cập nhật từ GitHub Releases. off (mặc định) = không gọi mạng; notify = hỏi trước khi cài; auto = tự tải, kiểm tra và cài (việc tải lại VS Code luôn do bạn quyết). Cần GitHub token (lệnh \"AgentDeck: Đặt GitHub Token\" hoặc biến $GITHUB_TOKEN) vì repo là private.",

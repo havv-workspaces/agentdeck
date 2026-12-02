@@ -14,10 +14,11 @@ describe("context window and advice", () => {
     expect(i.windowAssumed).toBe(false);
   });
 
-  it("with the default window a huge context is flagged assumed and warn", () => {
+  it("default window is 1,000,000 and flagged assumed; a 200K model can be configured", () => {
     const i = contextInfo(647_000, "claude-unknown", normalizeContextSettings({}));
-    expect(i.windowAssumed).toBe(true);
-    expect(i.level).toBe("warn");
+    expect(i).toMatchObject({ window: 1_000_000, windowAssumed: true, level: "ok" });
+    const small = contextInfo(647_000, "claude-haiku-9", normalizeContextSettings({ windows: { haiku: 200000 } }));
+    expect(small).toMatchObject({ window: 200000, windowAssumed: false, level: "warn" });
   });
 
   it("advice text exists for every level, including ok, in both languages", () => {

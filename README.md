@@ -72,7 +72,7 @@ Sau khi cài, khởi động lại VS Code. Mở giao diện bằng icon AgentDe
 
 Hiện chỉ đã thử trên Windows. Đọc `~/.claude` theo đường dẫn home của từng hệ điều hành nên macOS/Linux kỳ vọng chạy được nhưng chưa kiểm chứng; phần đo GPU chưa làm (hiển thị n/a).
 
-Cấu hình (VS Code Settings, gõ "agentdeck"): `agentdeck.language`, `agentdeck.update.*`, `agentdeck.contextWindows` (khớp theo tên model chứa khoá, vd `{"default":200000,"sonnet-5":1000000}` nếu model có cửa sổ 1M), `agentdeck.capacityPath` (đường dẫn `capacity.json` do llm-bench ghi), `agentdeck.repos`, `agentdeck.pricing`, ngưỡng compact/clear.
+Cấu hình (VS Code Settings, gõ "agentdeck"): `agentdeck.language`, `agentdeck.update.*`, `agentdeck.contextWindows` (khớp theo tên model chứa khoá, mặc định `default` = 1.000.000; model có cửa sổ 200K cần đặt tương ứng, vd `{"default":1000000,"haiku":200000}`), `agentdeck.capacityPath` (đường dẫn `capacity.json` do llm-bench ghi), `agentdeck.repos`, `agentdeck.pricing`, ngưỡng compact/clear.
 
 ## Giấy phép
 
