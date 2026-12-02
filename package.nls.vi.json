@@ -10,7 +10,7 @@
   "setting.repos": "Ghi đè đường dẫn repo dùng để gom mức sử dụng. Để trống = các submodule trong .gitmodules của workspace đang mở.",
   "setting.capacityPath": "Đường dẫn tuỳ chọn tới file capacity.json. Để trống hoặc file không có = ẩn khối này.",
   "setting.contextThresholds": "Ngưỡng % ngữ cảnh: >= compact gợi ý /compact, >= warn là cảnh báo mạnh. Mặc định chưa được kiểm chứng.",
-  "setting.contextWindows": "Kích thước cửa sổ ngữ cảnh (token) theo tiền tố tên model; khoá 'default' là giá trị dự phòng. Mặc định chưa được kiểm chứng.",
+  "setting.contextWindows": "Kích thước cửa sổ ngữ cảnh (token) theo tên model; khoá khớp khi tên model chứa nó (khoá dài nhất thắng, vd {\"default\": 200000, \"sonnet-5\": 1000000}); khoá 'default' là dự phòng và được ghi chú là chưa xác nhận trên giao diện.",
   "setting.pricing": "USD trên một triệu token theo model, chỉ dùng khi Claude Code báo hasUnknownModelCost. Ví dụ: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}",
   "cmd.setGithubToken": "AgentDeck: Đặt GitHub Token",
   "setting.update.mode": "Tự cập nhật từ GitHub Releases. off (mặc định) = không gọi mạng; notify = hỏi trước khi cài; auto = tự tải, kiểm tra và cài (việc tải lại VS Code luôn do bạn quyết). Cần GitHub token (lệnh \"AgentDeck: Đặt GitHub Token\" hoặc biến $GITHUB_TOKEN) vì repo là private.",
@@ -20,5 +20,6 @@
   "setting.update.repo": "Repo GitHub (owner/name) có Release chứa agentdeck-x.y.z.vsix.",
   "setting.update.intervalHours": "Số giờ giữa các lần kiểm tra (kiểm tra khi khởi động rồi định kỳ).",
   "cmd.enableAutoUpdate": "AgentDeck: Bật tự cập nhật",
-  "cmd.disableAutoUpdate": "AgentDeck: Tắt tự cập nhật"
+  "cmd.disableAutoUpdate": "AgentDeck: Tắt tự cập nhật",
+  "cmd.setLanguage": "AgentDeck: Language / Ngôn ngữ"
 }

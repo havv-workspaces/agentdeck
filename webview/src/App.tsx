@@ -48,7 +48,21 @@ export function App() {
     <main>
       <header className="row between">
         <h1>AgentDeck</h1>
-        <button onClick={() => vscode.postMessage({ type: "refresh" })}>{t("app.refresh")}</button>
+        <span className="row">
+          <span className="lang" role="group" aria-label={t("app.language")}>
+            {(["vi", "en"] as const).map((l) => (
+              <button
+                key={l}
+                className={l === lang ? "active" : ""}
+                aria-pressed={l === lang}
+                onClick={() => l !== lang && vscode.postMessage({ type: "setLanguage", value: l })}
+              >
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </span>
+          <button onClick={() => vscode.postMessage({ type: "refresh" })}>{t("app.refresh")}</button>
+        </span>
       </header>
       <Overview snap={snap} lang={lang} t={t} />
       <Repos rows={snap.repos} lang={lang} t={t} />
@@ -157,7 +171,7 @@ function Sessions({
             <li key={s.sessionId}>
               <div className="row between">
                 <span>
-                  <span className={`dot ${s.alive ? "on" : "off"}`} /> {sessionLabel(s.sessionId, s.name)} · {s.repo}
+                  <span className={`dot ${s.alive ? "on" : "off"}`} /> {sessionLabel(s.sessionId, s.title)} · {s.repo}
                 </span>
                 <span className="muted small">
                   {statusText(s.status, t)} · {fmtAgo(s.lastActivity, now, lang)}
@@ -167,6 +181,7 @@ function Sessions({
                 <span>{s.model || "-"}</span>
                 <span>{fmtUSD(s.costUSD, s.costEstimated, lang)}</span>
               </div>
+              {!s.context && <div className="small muted">{t("sessions.noContext")}</div>}
               {s.context && (
                 <div
                   title={t("sessions.contextTip", {
@@ -179,10 +194,13 @@ function Sessions({
                   </div>
                   <div className="small">
                     {t("sessions.context")} {fmtNum(s.context.percent, lang)}%{" "}
-                    {s.context.level !== "ok" && (
-                      <strong className={`advice ${s.context.level}`}>{adviceFor(s.context.level, lang)}</strong>
-                    )}
+                    <strong className={`advice ${s.context.level}`}>{adviceFor(s.context.level, lang)}</strong>
                   </div>
+                  {s.context.windowAssumed && (
+                    <div className="small muted">
+                      {t("sessions.windowAssumed", { window: fmtNum(s.context.window, lang) })}
+                    </div>
+                  )}
                 </div>
               )}
             </li>

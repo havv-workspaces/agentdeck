@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DICTIONARIES, resolveLang, sessionLabel, t } from "../src/i18n/strings";
+import { DICTIONARIES, parseLangSetting, resolveLang, sessionLabel, t } from "../src/i18n/strings";
 import { fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "../webview/src/format";
 
 const root = join(__dirname, "..");
@@ -36,6 +36,12 @@ describe("i18n dictionaries", () => {
     expect(resolveLang("vi", "en")).toBe("vi");
     expect(resolveLang("en", "vi")).toBe("en");
     expect(resolveLang("zz", "vi")).toBe("vi");
+  });
+
+  it("language setting accepts only auto|vi|en", () => {
+    expect(parseLangSetting("vi")).toBe("vi");
+    expect(parseLangSetting("auto")).toBe("auto");
+    for (const bad of ["fr", "", null, undefined, 1, {}, "VI"]) expect(parseLangSetting(bad)).toBeNull();
   });
 
   it("interpolates placeholders", () => {

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { t } from "../i18n/strings";
+import { type LangSetting, t } from "../i18n/strings";
 import { Controller } from "./controller";
 import { Updater } from "./updater/updater";
 import { webviewHtml } from "./webviewHtml";
@@ -49,6 +49,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand("agentdeck.setGithubToken", () => updater.setToken()),
     vscode.commands.registerCommand("agentdeck.enableAutoUpdate", () => updater.enableAuto()),
     vscode.commands.registerCommand("agentdeck.disableAutoUpdate", () => updater.disableAuto()),
+    vscode.commands.registerCommand("agentdeck.setLanguage", async () => {
+      const items: (vscode.QuickPickItem & { value: LangSetting })[] = [
+        { label: "Tiếng Việt", value: "vi" },
+        { label: "English", value: "en" },
+        { label: t(controller.lang(), "ext.lang.auto"), value: "auto" },
+      ];
+      const pick = await vscode.window.showQuickPick(items, { placeHolder: t(controller.lang(), "ext.lang.pick") });
+      if (pick) await controller.setLanguage(pick.value);
+    }),
     vscode.commands.registerCommand("agentdeck.refresh", () => controller.refresh()),
   );
 }

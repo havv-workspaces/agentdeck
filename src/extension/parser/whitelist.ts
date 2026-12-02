@@ -3,10 +3,13 @@ import { readFile } from "node:fs/promises";
 // Whitelisted fields of ~/.claude/sessions/*.json and projects/**/subagents/*.meta.json.
 // See docs/design.md section 4. Everything else (nameSource, messagingSocketPath, description...) is dropped.
 // `name` is read for local display only (webview session label); never log it or put it in errors.
+// It is kept only when `nameSource` says it is not auto-derived (a user-set name). `nameSource` is
+// compared and then discarded, never stored or shown.
 
 export interface SessionFile {
   pid: number;
   sessionId: string;
+  /** user-set session name ("" when absent or auto-derived) */
   name: string;
   cwd: string;
   status: string;
@@ -37,7 +40,7 @@ export function pickSession(raw: unknown): SessionFile | null {
   return {
     pid: n(j.pid),
     sessionId,
-    name: s(j.name),
+    name: s(j.nameSource) && s(j.nameSource) !== "derived" ? s(j.name) : "",
     cwd: s(j.cwd),
     status: s(j.status),
     startedAt: n(j.startedAt),

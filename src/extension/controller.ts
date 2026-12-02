@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
-import { type Lang, resolveLang } from "../i18n/strings";
+import { type Lang, parseLangSetting, resolveLang } from "../i18n/strings";
 import type { CapacityState, HostToWebview, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
 import { normalizeMode } from "./updater/core";
 import { RepoAssigner, loadSubmodules } from "./assign";
@@ -47,6 +47,12 @@ export class Controller implements vscode.Disposable {
     }, SAMPLE_MS);
   }
 
+  /** Writes agentdeck.language to user settings; the config listener re-posts the snapshot. */
+  async setLanguage(value: unknown): Promise<void> {
+    const v = parseLangSetting(value);
+    if (v) await this.cfg().update("language", v, vscode.ConfigurationTarget.Global);
+  }
+
   setUpdateStatus(s: Omit<UpdateStatus, "mode">): void {
     this.updateStatus = s;
     void this.post();
@@ -88,6 +94,7 @@ export class Controller implements vscode.Disposable {
     const sub = webview.onDidReceiveMessage((m: WebviewToHost) => {
       if (m?.type === "ready" || m?.type === "visible") void this.post();
       else if (m?.type === "refresh") void this.refresh();
+      else if (m?.type === "setLanguage" && (m.value === "vi" || m.value === "en")) void this.setLanguage(m.value);
       else if (m?.type === "updateAction" && (m.action === "enable" || m.action === "disable"))
         void vscode.commands.executeCommand(m.action === "enable" ? "agentdeck.enableAutoUpdate" : "agentdeck.disableAutoUpdate");
     });

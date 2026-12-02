@@ -29,18 +29,21 @@ export function normalizeContextSettings(raw: {
   return { thresholds: { compact, warn: Math.min(warn, 100) }, windows };
 }
 
-/** Longest matching model-name prefix wins; falls back to windows.default. */
-export function windowFor(model: string, windows: Record<string, number>): number {
+/** Longest key contained in the model name wins ("sonnet-5" matches "claude-sonnet-5-..."); else windows.default. */
+export function windowMatch(model: string, windows: Record<string, number>): { window: number; assumed: boolean } {
   let best = "";
   for (const k of Object.keys(windows)) {
-    if (k !== "default" && model.startsWith(k) && k.length > best.length) best = k;
+    if (k !== "default" && k && model.includes(k) && k.length > best.length) best = k;
   }
-  return (best ? windows[best] : windows.default) ?? DEFAULT_WINDOWS.default!;
+  if (best) return { window: windows[best]!, assumed: false };
+  return { window: windows.default ?? DEFAULT_WINDOWS.default!, assumed: true };
 }
 
+export const windowFor = (model: string, windows: Record<string, number>): number => windowMatch(model, windows).window;
+
 export function contextInfo(used: number, model: string, s: ContextSettings): ContextInfo {
-  const window = windowFor(model, s.windows);
+  const { window, assumed } = windowMatch(model, s.windows);
   const percent = (used / window) * 100;
   const level = percent >= s.thresholds.warn ? "warn" : percent >= s.thresholds.compact ? "compact" : "ok";
-  return { used, window, percent, level };
+  return { used, window, percent, level, windowAssumed: assumed };
 }

@@ -54,5 +54,5 @@ export function fmtDateTime(iso: string, lang: Lang = "en"): string {
 export function adviceFor(level: "ok" | "compact" | "warn", lang: Lang = "en"): string {
   if (level === "warn") return t(lang, "advice.warn");
   if (level === "compact") return t(lang, "advice.compact");
-  return "";
+  return t(lang, "advice.ok");
 }

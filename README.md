@@ -20,12 +20,12 @@ Có giao diện: React chạy trong webview của VS Code (panel + view ở side
 ## Dữ liệu và quyền riêng tư
 
 - Chỉ đọc trên máy người cài, không gửi dữ liệu đi đâu.
-- Nguồn: `~/.claude/projects/*/*.jsonl` (`message.usage`, bản ghi `cost-state`, `cwd`), `subagents/*.meta.json`, `sessions/*.json` (trường trạng thái và `name` để hiển thị tên phiên dạng `Tên (id)`; `name` chỉ hiện trong webview, không ghi log/lỗi/file, không gửi đi).
+- Nguồn: `~/.claude/projects/*/*.jsonl` (`message.usage`, bản ghi `cost-state`, `cwd`), `subagents/*.meta.json`, `sessions/*.json` (trường trạng thái; `name` chỉ khi là tên user đặt, `nameSource` chỉ để so sánh), và bản ghi `ai-title` trong transcript (tiêu đề phiên). Nhãn phiên hiển thị `Tên (id)`: tên user đặt, nếu không có thì ai-title mới nhất, nếu không thì chỉ id. Tên/tiêu đề chỉ hiện trong webview, không ghi log/lỗi/file, không gửi đi.
 - Không đọc nội dung hội thoại; không đọc `ide/*.lock` (chứa token xác thực).
 
 ## Ngôn ngữ
 
-Giao diện webview và các chuỗi của extension hỗ trợ Tiếng Việt và English. Setting `agentdeck.language`: `auto` (mặc định: VS Code đang để `vi` thì dùng tiếng Việt, còn lại English) | `vi` | `en`. Đổi setting là các view đang mở cập nhật ngay, không cần cài lại. Tên lệnh và mô tả setting (manifest) theo ngôn ngữ hiển thị của VS Code (`package.nls*.json`), không theo `agentdeck.language`. Chuỗi nằm ở một chỗ: `src/i18n/strings.ts`; thêm khoá vào cả hai ngôn ngữ (test kiểm tra).
+Giao diện webview và các chuỗi của extension hỗ trợ Tiếng Việt và English. Setting `agentdeck.language`: `auto` (mặc định: VS Code đang để `vi` thì dùng tiếng Việt, còn lại English) | `vi` | `en`. Cũng đổi được bằng nút `VI | EN` ở header panel hoặc lệnh `AgentDeck: Language / Ngôn ngữ` (Command Palette). Đổi là các view đang mở cập nhật ngay, không cần cài lại. Tên lệnh và mô tả setting (manifest) theo ngôn ngữ hiển thị của VS Code (`package.nls*.json`), không theo `agentdeck.language`. Chuỗi nằm ở một chỗ: `src/i18n/strings.ts`; thêm khoá vào cả hai ngôn ngữ (test kiểm tra).
 
 ## Tự cập nhật
 
@@ -72,7 +72,7 @@ Sau khi cài, khởi động lại VS Code. Mở giao diện bằng icon AgentDe
 
 Hiện chỉ đã thử trên Windows. Đọc `~/.claude` theo đường dẫn home của từng hệ điều hành nên macOS/Linux kỳ vọng chạy được nhưng chưa kiểm chứng; phần đo GPU chưa làm (hiển thị n/a).
 
-Cấu hình (VS Code Settings, gõ "agentdeck"): `agentdeck.language`, `agentdeck.update.*`, `agentdeck.capacityPath` (đường dẫn `capacity.json` do llm-bench ghi), `agentdeck.repos`, `agentdeck.pricing`, ngưỡng compact/clear.
+Cấu hình (VS Code Settings, gõ "agentdeck"): `agentdeck.language`, `agentdeck.update.*`, `agentdeck.contextWindows` (khớp theo tên model chứa khoá, vd `{"default":200000,"sonnet-5":1000000}` nếu model có cửa sổ 1M), `agentdeck.capacityPath` (đường dẫn `capacity.json` do llm-bench ghi), `agentdeck.repos`, `agentdeck.pricing`, ngưỡng compact/clear.
 
 ## Giấy phép
 

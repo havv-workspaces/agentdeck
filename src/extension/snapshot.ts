@@ -128,7 +128,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
     addTokens(totals, s.tokens);
     sessions.push({
       sessionId: s.sessionId,
-      name: file?.name ?? "",
+      title: file?.name || store.titles.get(s.sessionId) || "",
       repo,
       model: s.model,
       status: alive ? file?.status || "running" : file ? "ended" : "",
@@ -148,7 +148,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
     if (alive) running++;
     sessions.push({
       sessionId: f.sessionId,
-      name: f.name,
+      title: f.name || store.titles.get(f.sessionId) || "",
       repo: assigner.assign(f.cwd),
       model: "",
       status: alive ? f.status || "running" : "ended",

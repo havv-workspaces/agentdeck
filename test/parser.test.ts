@@ -40,6 +40,16 @@ describe("parseLine", () => {
     expect(parseLine('{"type":"assistant","message":{"id":"x","usage":{}}}')).toBeNull();
   });
 
+  it("ai-title: keeps only the trimmed, capped title; ignores other fields", () => {
+    const r = parseLine(JSON.stringify({ type: "ai-title", aiTitle: "  Fix   the\nbug  ", sessionId: "s1", extra: "SENTINEL_E" }));
+    expect(r).toEqual({ kind: "title", sessionId: "s1", title: "Fix the bug" });
+    expect(JSON.stringify(r)).not.toContain("SENTINEL");
+    const long = parseLine(JSON.stringify({ type: "ai-title", aiTitle: "x".repeat(300), sessionId: "s1" }));
+    expect(long?.kind === "title" && Array.from(long.title).length).toBe(80);
+    expect(parseLine(JSON.stringify({ type: "ai-title", aiTitle: "", sessionId: "s1" }))).toBeNull();
+    expect(parseLine(JSON.stringify({ type: "ai-title", aiTitle: "t" }))).toBeNull();
+  });
+
   it("whitelists sessions/*.json and meta.json fields only", () => {
     const s = pickSession({
       pid: 1,
@@ -51,7 +61,9 @@ describe("parseLine", () => {
       messagingSocketPath: "SENTINEL_SOCKET",
       peerFeatures: { a: "SENTINEL_X" },
     });
-    expect(s?.name).toBe("SENTINEL_NAME"); // display-only, approved by the user
+    expect(s?.name).toBe("SENTINEL_NAME"); // user-set (nameSource != derived), display-only, approved by the user
+    expect(pickSession({ pid: 1, sessionId: "s", name: "SENTINEL_AUTO", nameSource: "derived" })?.name).toBe("");
+    expect(pickSession({ pid: 1, sessionId: "s", name: "SENTINEL_NOSRC" })?.name).toBe("");
     expect(JSON.stringify({ ...s, name: "" })).not.toContain("SENTINEL");
     expect(JSON.stringify(s)).not.toContain("nameSource");
     expect(s?.status).toBe("busy");

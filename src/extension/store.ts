@@ -1,5 +1,5 @@
 import type { Tokens } from "../shared/protocol";
-import type { CostRecord, LineRecord, UsageRecord } from "./parser/line";
+import type { CostRecord, LineRecord, TitleRecord, UsageRecord } from "./parser/line";
 
 export const zeroTokens = (): Tokens => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
 export function addTokens(a: Tokens, b: Tokens): void {
@@ -52,10 +52,13 @@ export class Store {
   readonly sessions = new Map<string, SessionAgg>();
   readonly agents = new Map<string, AgentAgg>();
   readonly byCwd = new Map<string, CwdAgg>();
+  /** sessionId -> latest ai-title (file order); display only, never logged */
+  readonly titles = new Map<string, string>();
   skippedLines = 0;
   private readonly seen = new Map<string, Set<string>>();
 
   ingest(rec: LineRecord): void {
+    if (rec.kind === "title") return this.ingestTitle(rec);
     if (rec.kind === "cost") return this.ingestCost(rec);
     this.ingestUsage(rec);
   }
@@ -67,6 +70,11 @@ export class Store {
       this.sessions.set(id, s);
     }
     return s;
+  }
+
+  private ingestTitle(rec: TitleRecord): void {
+    // Later ai-title records supersede earlier ones; no session entry is created for title-only ids.
+    this.titles.set(rec.sessionId, rec.title);
   }
 
   private ingestCost(rec: CostRecord): void {

@@ -11,8 +11,8 @@ describe("webview format helpers", () => {
     expect(fmtAgo(0, 10)).toBe("-");
     expect(fmtAgo(0 + 1, 61_001)).toBe("1m ago");
   });
-  it("advice text only for compact/warn", () => {
-    expect(adviceFor("ok")).toBe("");
+  it("advice text for every level (ok says so explicitly)", () => {
+    expect(adviceFor("ok")).toContain("OK");
     expect(adviceFor("compact")).toContain("compact");
     expect(adviceFor("warn")).toContain("clear");
   });

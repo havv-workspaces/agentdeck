@@ -46,12 +46,13 @@ Whitelist đề xuất cho `sessions/*.json` (chỉ đọc các khoá này, bỏ
 | `pid` | kiểm tra tiến trình còn sống (`process.kill(pid, 0)`) |
 | `sessionId` | nối với jsonl |
 | `cwd` | gán repo |
-| `name` | tên phiên, CHỈ để hiển thị cục bộ trong webview (`Tên (id)`); không ghi log, không đưa vào lỗi, không gửi đi, không lưu ra file |
+| `name` | tên phiên do user đặt, CHỈ để hiển thị cục bộ trong webview (`Tên (id)`); chỉ giữ khi `nameSource` khác `derived` (tên tự sinh như `workspaces-40` bị bỏ); không ghi log, không đưa vào lỗi, không gửi đi, không lưu ra file |
+| `nameSource` | CHỈ để so sánh với `derived` rồi bỏ; không lưu, không hiển thị |
 | `status` | trạng thái phiên |
 | `startedAt`, `updatedAt`, `statusUpdatedAt` | thời gian |
 | `kind`, `entrypoint`, `version` | nhãn loại phiên / bản Claude Code |
 
-LOẠI TRỪ có chủ đích: `nameSource`/`nameSince`, `messagingSocketPath`, `procStart`, `peerProtocol`, `peerFeatures`, `pidDomain`, `asksForConvertedSkills`. Ghi chú: `name` từng bị loại vì có thể sinh từ nội dung hội thoại; user đã chấp thuận đọc lại nhưng chỉ cho hiển thị cục bộ (test sentinel đảm bảo `name` chỉ xuất hiện ở `sessions[].name` của snapshot).
+LOẠI TRỪ có chủ đích: `nameSince`, `messagingSocketPath`, `procStart`, `peerProtocol`, `peerFeatures`, `pidDomain`, `asksForConvertedSkills`. Ghi chú: `name` từng bị loại vì có thể sinh từ nội dung hội thoại; user đã chấp thuận đọc lại nhưng chỉ cho hiển thị cục bộ (test sentinel đảm bảo `name` chỉ xuất hiện ở `sessions[].name` của snapshot).
 
 
 `subagents/*.meta.json` (khoá thật: `agentType, isBuiltIn, launchedWithDefaults, description, toolUseId, spawnDepth, requestShape, requestNonInteractive, model, modelNotNamed, pickedEffortModel, finished, isFork`): đọc `agentType, model, spawnDepth, finished, isFork`. Loại `description` (có thể là nội dung nhiệm vụ) và `toolUseId`.
@@ -105,6 +106,12 @@ React + Vite, màu theo biến CSS VS Code. Hiển thị: tổng quan, bảng th
 
 `pnpm package` -> `agentdeck-0.1.0.vsix` (publisher `local`, engines.vscode `^1.90`). Workflow `release.yml`: tag `vX.Y.Z` -> build/test/package -> GitHub Release. Chưa tag/push.
 
+## 4b. Tên phiên và `ai-title`
+
+Thứ tự chọn nhãn `Tên (id8)`: (a) `sessions/*.json` `name` khi `nameSource` khác `derived` (user đặt tay); (b) bản ghi transcript `{"type":"ai-title","aiTitle","sessionId"}` MỚI NHẤT theo thứ tự đọc file; (c) chỉ id 8 ký tự. Đã liệt kê (chỉ tên loại/khoá, không giá trị) mọi `type` trong các transcript trên máy: không thấy loại tên nào khác (không có `custom-title`/`agent-name`); khi gặp loại mới do user đổi tên thì thêm vào trước `ai-title`.
+
+Parser: tiền lọc chuỗi `"type":"ai-title"`, chỉ lấy `aiTitle` (gọn khoảng trắng, cắt 80 ký tự) cho mỗi `sessionId`, bỏ mọi trường khác. `aiTitle` dẫn xuất từ hội thoại; user đã chấp thuận hiển thị cục bộ như `name`: chỉ nằm ở `snapshot.sessions[].title`, không ghi log/lỗi/file, không gửi đi (test sentinel kiểm tra). Đọc tăng dần nên tiêu đề đổi giữa phiên thì nhãn cập nhật theo.
+
 ## 12b. Tự cập nhật (updater)
 
 Mã: `src/extension/updater/core.ts` (thuần, không import vscode, I/O truyền vào nên test không cần mạng) và `updater.ts` (lịch, UI, SecretStorage).
@@ -118,6 +125,10 @@ Mã: `src/extension/updater/core.ts` (thuần, không import vscode, I/O truyề
 - Lỗi mạng/rate limit: lùi theo cấp số nhân 5 phút ... tối đa 6 giờ, tôn trọng `Retry-After`/`x-ratelimit-reset`; không báo lỗi liên tục.
 - Phát hành bản mới: nâng `version` trong `package.json`, commit, tạo tag `vX.Y.Z` và push tag; `release.yml` kiểm tra tag khớp version, build, tạo `agentdeck-X.Y.Z.vsix` + `.sha256` và Release. Updater chỉ thấy Release "latest" không phải prerelease.
 - Chưa kiểm chứng với Release thật (chưa có); phần mạng được test bằng mock fetch.
+
+## 12c. Ngữ cảnh, ngôn ngữ
+
+Mỗi phiên có dữ liệu usage luôn hiện thanh % ngữ cảnh + dòng khuyến nghị (kể cả mức ổn "Context OK"); phiên chưa có usage hiện "Chưa có dữ liệu ngữ cảnh". `agentdeck.contextWindows` khớp khi tên model CHỨA khoá (khoá dài nhất thắng), vd `{"default":200000,"sonnet-5":1000000}`; không khớp khoá nào thì dùng `default` và UI ghi chú cửa sổ giả định chưa xác nhận. Nút `VI | EN` ở header webview ghi `agentdeck.language` (Global); lệnh `AgentDeck: Language / Ngôn ngữ` mở QuickPick vi/en/auto.
 
 ## 13. Cần user xác nhận
 

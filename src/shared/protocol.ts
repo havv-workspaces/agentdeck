@@ -16,6 +16,8 @@ export interface ContextInfo {
   window: number;
   percent: number;
   level: ContextLevel;
+  /** true when no contextWindows entry matched the model and the default window was assumed */
+  windowAssumed: boolean;
 }
 
 export interface RepoRow {
@@ -32,8 +34,8 @@ export interface RepoRow {
 
 export interface SessionRow {
   sessionId: string;
-  /** display name from sessions/*.json `name`; local display only, "" when absent. Never log or persist. */
-  name: string;
+  /** display title: user-set sessions/*.json name, else latest transcript ai-title, else "". Local display only; never log or persist. */
+  title: string;
   repo: string;
   model: string;
   /** status from sessions/*.json, "ended" when the process is gone, "" when unknown */
@@ -138,4 +140,5 @@ export type WebviewToHost =
   | { type: "ready" }
   | { type: "refresh" }
   | { type: "visible"; visible: boolean }
-  | { type: "updateAction"; action: "enable" | "disable" };
+  | { type: "updateAction"; action: "enable" | "disable" }
+  | { type: "setLanguage"; value: "vi" | "en" };

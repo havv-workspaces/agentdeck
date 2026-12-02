@@ -80,6 +80,12 @@ const en = {
   "update.pending": "Updates: waiting for the next check",
   "update.btnEnable": "Enable auto-update",
   "update.btnDisable": "Disable",
+  "ext.lang.pick": "AgentDeck language",
+  "ext.lang.auto": "Auto (follow VS Code)",
+  "advice.ok": "Context OK, no action needed",
+  "sessions.windowAssumed": "Window assumed {window} tokens (unverified): set agentdeck.contextWindows",
+  "app.language": "Language",
+  "sessions.noContext": "No context data yet",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -158,6 +164,12 @@ const vi: Record<StringKey, string> = {
   "update.pending": "Cập nhật: chờ lần kiểm tra tiếp theo",
   "update.btnEnable": "Bật tự cập nhật",
   "update.btnDisable": "Tắt",
+  "ext.lang.pick": "Ngôn ngữ AgentDeck",
+  "ext.lang.auto": "Tự động (theo VS Code)",
+  "advice.ok": "Ngữ cảnh ổn, chưa cần làm gì",
+  "sessions.windowAssumed": "Cửa sổ giả định {window} token (chưa xác nhận): chỉnh agentdeck.contextWindows",
+  "app.language": "Ngôn ngữ",
+  "sessions.noContext": "Chưa có dữ liệu ngữ cảnh",
 };
 
 export const DICTIONARIES: Record<Lang, Record<StringKey, string>> = { en, vi };
@@ -171,6 +183,11 @@ export function resolveLang(setting: unknown, vscodeLanguage: string): Lang {
 export function t(lang: Lang, key: StringKey, vars?: Record<string, string | number>): string {
   const raw = DICTIONARIES[lang][key];
   return vars ? raw.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : raw;
+}
+
+/** Accepts only the three allowed values (used for webview messages and settings). */
+export function parseLangSetting(v: unknown): LangSetting | null {
+  return v === "auto" || v === "vi" || v === "en" ? v : null;
 }
 
 export const localeOf = (lang: Lang): string => (lang === "vi" ? "vi-VN" : "en-US");

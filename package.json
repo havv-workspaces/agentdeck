@@ -58,6 +58,10 @@
         "title": "%cmd.disableAutoUpdate%"
       },
       {
+        "command": "agentdeck.setLanguage",
+        "title": "%cmd.setLanguage%"
+      },
+      {
         "command": "agentdeck.refresh",
         "title": "%cmd.refresh%"
       }

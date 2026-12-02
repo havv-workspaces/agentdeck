@@ -33,7 +33,25 @@ export interface CostRecord {
   modelUsage: Record<string, ModelCost>;
 }
 
-export type LineRecord = UsageRecord | CostRecord;
+/**
+ * {type:"ai-title", aiTitle, sessionId}: derived from the conversation. Kept only for local webview
+ * display (user-approved); trimmed and capped, never logged. No other field of the record is read.
+ */
+export interface TitleRecord {
+  kind: "title";
+  sessionId: string;
+  title: string;
+}
+
+export type LineRecord = UsageRecord | CostRecord | TitleRecord;
+
+export const MAX_TITLE_CHARS = 80;
+export function cleanTitle(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const t = v.replace(/\s+/g, " ").trim();
+  const chars = Array.from(t);
+  return chars.length > MAX_TITLE_CHARS ? chars.slice(0, MAX_TITLE_CHARS - 1).join("") + "\u2026" : t;
+}
 
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -45,7 +63,8 @@ export function parseLine(line: string): LineRecord | null {
   // Cheap pre-filter: avoid JSON.parse on huge irrelevant lines (api-request-blob etc.).
   const maybeAssistant = line.includes('"type":"assistant"');
   const maybeCost = line.includes('"type":"cost-state"');
-  if (!maybeAssistant && !maybeCost) return null;
+  const maybeTitle = line.includes('"type":"ai-title"');
+  if (!maybeAssistant && !maybeCost && !maybeTitle) return null;
   let j: Record<string, unknown> | null;
   try {
     j = obj(JSON.parse(line));
@@ -55,6 +74,11 @@ export function parseLine(line: string): LineRecord | null {
   if (!j) return null;
   const sessionId = str(j.sessionId);
   if (!sessionId) return null;
+
+  if (j.type === "ai-title") {
+    const title = cleanTitle(j.aiTitle);
+    return title ? { kind: "title", sessionId, title } : null;
+  }
 
   if (j.type === "assistant") {
     const msg = obj(j.message);

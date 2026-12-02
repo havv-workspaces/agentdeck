@@ -27,7 +27,7 @@ async function makeClaudeDir() {
   );
   await writeFile(
     join(dir, "sessions", "1.json"),
-    JSON.stringify({ pid: 4242, sessionId: "sess-a", cwd: "D:\\Workspaces\\go\\apps\\microservice", status: "busy", name: "SENTINEL_SESSION_NAME", messagingSocketPath: "SENTINEL_SOCK" }),
+    JSON.stringify({ pid: 4242, sessionId: "sess-a", cwd: "D:\\Workspaces\\go\\apps\\microservice", status: "busy", name: "SENTINEL_SESSION_NAME", nameSource: "SENTINEL_SRC", messagingSocketPath: "SENTINEL_SOCK" }),
   );
   return dir;
 }
@@ -89,12 +89,50 @@ describe("scanner + snapshot", () => {
     const sc = new Scanner(dir);
     await sc.scan();
     const snap = mk(sc);
-    expect(snap.sessions.find((x) => x.sessionId === "sess-a")!.name).toBe("SENTINEL_SESSION_NAME");
+    expect(snap.sessions.find((x) => x.sessionId === "sess-a")!.title).toBe("SENTINEL_SESSION_NAME");
     // with the name fields blanked there must be no sentinel left anywhere in the snapshot
-    const stripped = { ...snap, sessions: snap.sessions.map((x) => ({ ...x, name: "" })) };
+    const stripped = { ...snap, sessions: snap.sessions.map((x) => ({ ...x, title: "" })) };
     expect(JSON.stringify(stripped)).not.toContain("SENTINEL");
     expect(JSON.stringify([...sc.metas])).not.toContain("SENTINEL");
     expect(JSON.stringify(sc.sessionFiles).replace("SENTINEL_SESSION_NAME", "")).not.toContain("SENTINEL");
+  });
+
+  it("derived name is ignored; latest ai-title wins and is display-only; incremental read", async () => {
+    const dir = await makeClaudeDir();
+    await writeFile(
+      join(dir, "sessions", "1.json"),
+      JSON.stringify({ pid: 4242, sessionId: "sess-a", cwd: "D:\\Workspaces\\go\\apps\\microservice", status: "busy", name: "SENTINEL_DERIVED", nameSource: "derived" }),
+    );
+    const tl = (title: string) => JSON.stringify({ type: "ai-title", aiTitle: title, sessionId: "sess-a" });
+    const jl = join(dir, "projects", "p1", "sess-a.jsonl");
+    await appendLines(jl, [tl("SENTINEL_TITLE_OLD"), tl("SENTINEL_TITLE_NEW ".repeat(10))]);
+    const sc = new Scanner(dir);
+    await sc.scan();
+    const title = () => mk(sc).sessions.find((x) => x.sessionId === "sess-a")!.title;
+    expect(title().startsWith("SENTINEL_TITLE_NEW")).toBe(true);
+    expect(title().length).toBeLessThanOrEqual(80);
+    expect(title()).not.toContain("DERIVED");
+    // title changes in a running session: only appended bytes are read, label follows
+    const before = sc.bytesReadTotal;
+    await appendLines(jl, [tl("SENTINEL_RENAMED")]);
+    await sc.scan();
+    expect(title()).toBe("SENTINEL_RENAMED");
+    expect(sc.bytesReadTotal - before).toBeLessThan(200);
+    // a user-set name (nameSource != derived) takes priority over the ai-title
+    await writeFile(
+      join(dir, "sessions", "1.json"),
+      JSON.stringify({ pid: 4242, sessionId: "sess-a", cwd: "D:\\Workspaces\\go\\apps\\microservice", status: "busy", name: "SENTINEL_USER_NAME", nameSource: "user" }),
+    );
+    await sc.scan();
+    expect(title()).toBe("SENTINEL_USER_NAME");
+    // titles live only in sessions[].title
+    const snap = mk(sc);
+    const stripped = { ...snap, sessions: snap.sessions.map((x) => ({ ...x, title: "" })) };
+    expect(JSON.stringify(stripped)).not.toContain("SENTINEL");
+    // title-only ids do not create sessions
+    await appendLines(jl, [JSON.stringify({ type: "ai-title", aiTitle: "SENTINEL_X", sessionId: "ghost" })]);
+    await sc.scan();
+    expect(mk(sc).sessions.some((x) => x.sessionId === "ghost")).toBe(false);
   });
 
   it("name never reaches capacity warnings or other snapshot parts", async () => {
