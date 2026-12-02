@@ -50,6 +50,14 @@
         "title": "%cmd.setGithubToken%"
       },
       {
+        "command": "agentdeck.enableAutoUpdate",
+        "title": "%cmd.enableAutoUpdate%"
+      },
+      {
+        "command": "agentdeck.disableAutoUpdate",
+        "title": "%cmd.disableAutoUpdate%"
+      },
+      {
         "command": "agentdeck.refresh",
         "title": "%cmd.refresh%"
       }

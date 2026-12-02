@@ -47,6 +47,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       });
     }),
     vscode.commands.registerCommand("agentdeck.setGithubToken", () => updater.setToken()),
+    vscode.commands.registerCommand("agentdeck.enableAutoUpdate", () => updater.enableAuto()),
+    vscode.commands.registerCommand("agentdeck.disableAutoUpdate", () => updater.disableAuto()),
     vscode.commands.registerCommand("agentdeck.refresh", () => controller.refresh()),
   );
 }

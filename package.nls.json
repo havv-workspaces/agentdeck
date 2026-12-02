@@ -18,5 +18,7 @@
   "setting.update.mode.notify": "Check and show a notification",
   "setting.update.mode.auto": "Check, download, verify and install",
   "setting.update.repo": "GitHub repository (owner/name) whose Releases carry agentdeck-x.y.z.vsix.",
-  "setting.update.intervalHours": "Hours between update checks (checked at startup and then periodically)."
+  "setting.update.intervalHours": "Hours between update checks (checked at startup and then periodically).",
+  "cmd.enableAutoUpdate": "AgentDeck: Enable Auto-update",
+  "cmd.disableAutoUpdate": "AgentDeck: Disable Auto-update"
 }

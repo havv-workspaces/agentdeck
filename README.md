@@ -29,7 +29,13 @@ Giao diện webview và các chuỗi của extension hỗ trợ Tiếng Việt v
 
 ## Tự cập nhật
 
-Mặc định TẮT (`agentdeck.update.mode` = `off`, không gọi mạng). Bật: Settings → `agentdeck.update.mode` = `notify` (hỏi trước khi cài) hoặc `auto` (tự tải, kiểm tra SHA256/kích thước, cài; việc reload VS Code vẫn do bạn bấm). Nguồn là GitHub Releases của `agentdeck.update.repo` (mặc định `havv-workspaces/agentdeck`), kiểm tra khi khởi động rồi mỗi `agentdeck.update.intervalHours` (24h). Chỉ nâng lên bản mới hơn, không chạy khi đang dev.
+Mặc định TẮT (`agentdeck.update.mode` = `off`, không gọi mạng).
+
+**Bật nhanh bằng nút/lệnh:** trong panel AgentDeck bấm nút "Bật tự cập nhật" ở dòng trạng thái cập nhật, hoặc chạy lệnh `AgentDeck: Bật tự cập nhật` (`AgentDeck: Enable Auto-update`). Nếu chưa có token, VS Code hiện hộp nhập (dạng mật khẩu) để dán GitHub token; bấm huỷ thì KHÔNG bật. Sau đó extension đặt `agentdeck.update.mode = auto` ở user settings (Global), kiểm tra ngay và báo kết quả bằng thông báo. Tắt bằng nút "Tắt" hoặc lệnh `AgentDeck: Tắt tự cập nhật`.
+
+Lưu ý: các lệnh `AgentDeck: ...` chạy từ Command Palette của VS Code (Ctrl/Cmd+Shift+P, gõ tên lệnh), KHÔNG gõ trong terminal.
+
+**Bật thủ công:** Settings → `agentdeck.update.mode` = `notify` (hỏi trước khi cài) hoặc `auto` (tự tải, kiểm tra SHA256/kích thước, cài; việc reload VS Code vẫn do bạn bấm). Nguồn là GitHub Releases của `agentdeck.update.repo` (mặc định `havv-workspaces/agentdeck`), kiểm tra khi khởi động rồi mỗi `agentdeck.update.intervalHours` (24h). Chỉ nâng lên bản mới hơn, không chạy khi đang dev.
 
 Repo private nên cần token (quyền đọc Contents của repo): chạy lệnh `AgentDeck: Set GitHub Token` (lưu trong SecretStorage của VS Code, để trống = xoá), hoặc đặt biến môi trường `GITHUB_TOKEN` trước khi mở VS Code. Không có token thì không gọi gì cả và panel ghi "chưa có token". Extension không chạy `gh` và không đọc file credential.
 

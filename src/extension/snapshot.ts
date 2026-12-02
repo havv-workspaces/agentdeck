@@ -180,7 +180,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
 
   return {
     lang: inp.lang ?? "en",
-    update: inp.update ?? { state: "off" },
+    update: inp.update ?? { mode: "off", state: "off" },
     generatedAt: inp.now,
     repos: [...repos.values()].sort((a, b) => b.costUSD - a.costUSD || b.total.output - a.total.output),
     sessions: sessions.slice(0, 50),

@@ -112,6 +112,8 @@ export type CapacityState =
 
 export interface UpdateStatus {
   /** off: updates disabled (default) | no-token: enabled but no GitHub token | installed: reload to apply */
+  /** configured agentdeck.update.mode */
+  mode: "off" | "notify" | "auto";
   state: "off" | "no-token" | "up-to-date" | "available" | "installed" | "error";
   version?: string;
 }
@@ -132,4 +134,8 @@ export interface Snapshot {
 }
 
 export type HostToWebview = { type: "snapshot"; snapshot: Snapshot };
-export type WebviewToHost = { type: "ready" } | { type: "refresh" } | { type: "visible"; visible: boolean };
+export type WebviewToHost =
+  | { type: "ready" }
+  | { type: "refresh" }
+  | { type: "visible"; visible: boolean }
+  | { type: "updateAction"; action: "enable" | "disable" };

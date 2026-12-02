@@ -226,3 +226,27 @@ export function normalizeIntervalMs(hours: unknown): number {
   const h = typeof hours === "number" && Number.isFinite(hours) ? hours : 24;
   return Math.max(1, Math.min(24 * 30, h)) * 3_600_000;
 }
+
+export type EnableOutcome = "up-to-date" | "available" | "no-token" | "error";
+
+/**
+ * Flow behind the "Enable Auto-update" command/button. Pure: all effects are injected.
+ * No token (stored or env) -> ask once; cancel/blank -> nothing is changed (mode stays as is).
+ * The token goes only to storeToken; this function never returns or logs it.
+ */
+export async function enableAutoUpdate(d: {
+  getToken: () => Promise<string | undefined>;
+  promptToken: () => Promise<string | undefined>;
+  storeToken: (token: string) => Promise<void>;
+  setMode: (mode: "auto") => Promise<void>;
+  checkNow: () => Promise<"up-to-date" | "available" | "no-token" | "error" | "off" | "installed">;
+}): Promise<EnableOutcome> {
+  if (!(await d.getToken())) {
+    const entered = (await d.promptToken())?.trim();
+    if (!entered) return "no-token";
+    await d.storeToken(entered);
+  }
+  await d.setMode("auto");
+  const s = await d.checkNow();
+  return s === "available" || s === "installed" ? "available" : s === "error" ? "error" : s === "no-token" ? "no-token" : "up-to-date";
+}

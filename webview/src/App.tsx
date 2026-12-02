@@ -65,13 +65,23 @@ export function App() {
 function UpdateLine({ u, t }: { u: Snapshot["update"]; t: T }) {
   const v = u.version ?? "";
   const text =
-    u.state === "no-token" ? t("update.noToken")
+    u.mode === "off" ? t("update.off")
+    : u.state === "off" ? t("update.pending")
+    : u.state === "no-token" ? t("update.noToken")
     : u.state === "up-to-date" ? t("update.upToDate")
     : u.state === "available" ? t("update.available", { version: v })
     : u.state === "installed" ? t("update.installed", { version: v })
     : u.state === "error" ? t("update.error")
     : "";
-  return text ? <p className="muted small">{text}</p> : null;
+  const auto = u.mode === "auto";
+  return (
+    <p className="muted small row between">
+      <span>{text}</span>
+      <button onClick={() => vscode.postMessage({ type: "updateAction", action: auto ? "disable" : "enable" })}>
+        {auto ? t("update.btnDisable") : t("update.btnEnable")}
+      </button>
+    </p>
+  );
 }
 
 function Overview({ snap, lang, t }: { snap: Snapshot } & P) {

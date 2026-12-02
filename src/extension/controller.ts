@@ -3,6 +3,7 @@ import { join } from "node:path";
 import * as vscode from "vscode";
 import { type Lang, resolveLang } from "../i18n/strings";
 import type { CapacityState, HostToWebview, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
+import { normalizeMode } from "./updater/core";
 import { RepoAssigner, loadSubmodules } from "./assign";
 import { readCapacityFile, withAgentWarning } from "./capacity";
 import { normalizeContextSettings } from "./context";
@@ -25,7 +26,7 @@ export class Controller implements vscode.Disposable {
   private readonly sampler = new HardwareSampler();
   private readonly targets = new Set<Target>();
   private assigner = new RepoAssigner([]);
-  private updateStatus: UpdateStatus = { state: "off" };
+  private updateStatus: Omit<UpdateStatus, "mode"> = { state: "off" };
   private capacity: CapacityState = { kind: "hidden" };
   private capacityAt = 0;
   private timer: NodeJS.Timeout | undefined;
@@ -46,7 +47,7 @@ export class Controller implements vscode.Disposable {
     }, SAMPLE_MS);
   }
 
-  setUpdateStatus(s: UpdateStatus): void {
+  setUpdateStatus(s: Omit<UpdateStatus, "mode">): void {
     this.updateStatus = s;
     void this.post();
   }
@@ -87,6 +88,8 @@ export class Controller implements vscode.Disposable {
     const sub = webview.onDidReceiveMessage((m: WebviewToHost) => {
       if (m?.type === "ready" || m?.type === "visible") void this.post();
       else if (m?.type === "refresh") void this.refresh();
+      else if (m?.type === "updateAction" && (m.action === "enable" || m.action === "disable"))
+        void vscode.commands.executeCommand(m.action === "enable" ? "agentdeck.enableAutoUpdate" : "agentdeck.disableAutoUpdate");
     });
     return new vscode.Disposable(() => {
       this.targets.delete(t);
@@ -124,7 +127,7 @@ export class Controller implements vscode.Disposable {
       hardware: this.sampler.sample(),
       capacity: (running) => withAgentWarning(capacity, running, this.lang()),
       lang: this.lang(),
-      update: this.updateStatus,
+      update: { ...this.updateStatus, mode: normalizeMode(vscode.workspace.getConfiguration("agentdeck.update").get("mode")) },
       isAlive: pidAlive,
       now: Date.now(),
     });

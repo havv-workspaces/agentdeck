@@ -5,6 +5,7 @@ import {
   type FetchResponse,
   applyUpdate,
   checkForUpdate,
+  enableAutoUpdate,
   compareVersions,
   fetchLatest,
   isNewer,
@@ -235,5 +236,53 @@ describe("fetchLatest", () => {
   it("tolerates odd payloads", async () => {
     const r = await fetchLatest(async () => res(200, { tag_name: 5, assets: [{ id: "x" }, null] }), repo, TOKEN);
     expect(r).toEqual({ tag: "", prerelease: false, assets: [] });
+  });
+});
+
+describe("enableAutoUpdate (button / command flow)", () => {
+  const mk = (over: { token?: string; entered?: string | undefined; state?: "up-to-date" | "available" | "error" | "no-token" } = {}) => {
+    const setMode = vi.fn(async (_m: "auto") => {});
+    const storeToken = vi.fn(async (_t: string) => {});
+    const promptToken = vi.fn(async () => ("entered" in over ? over.entered : TOKEN));
+    const checkNow = vi.fn(async () => over.state ?? "up-to-date");
+    const getToken = vi.fn(async () => over.token);
+    return { setMode, storeToken, promptToken, checkNow, getToken };
+  };
+
+  it("with an existing token: no prompt, sets mode auto, checks now", async () => {
+    const d = mk({ token: TOKEN });
+    expect(await enableAutoUpdate(d)).toBe("up-to-date");
+    expect(d.promptToken).not.toHaveBeenCalled();
+    expect(d.storeToken).not.toHaveBeenCalled();
+    expect(d.setMode).toHaveBeenCalledWith("auto");
+    expect(d.checkNow).toHaveBeenCalledTimes(1);
+  });
+
+  it("without a token: prompts, stores it, then enables", async () => {
+    const d = mk({ entered: `  ${TOKEN} ` });
+    expect(await enableAutoUpdate(d)).toBe("up-to-date");
+    expect(d.storeToken).toHaveBeenCalledWith(TOKEN);
+    expect(d.setMode).toHaveBeenCalledWith("auto");
+  });
+
+  it("user cancels or enters nothing: mode is NOT enabled, no check", async () => {
+    for (const entered of [undefined, "", "   "]) {
+      const d = mk({ entered });
+      expect(await enableAutoUpdate(d)).toBe("no-token");
+      expect(d.setMode).not.toHaveBeenCalled();
+      expect(d.storeToken).not.toHaveBeenCalled();
+      expect(d.checkNow).not.toHaveBeenCalled();
+    }
+  });
+
+  it("maps check results and never exposes the token in the outcome or setMode args", async () => {
+    const outcomes: string[] = [];
+    for (const state of ["available", "error", "no-token", "up-to-date"] as const) {
+      const d = mk({ token: TOKEN, state });
+      outcomes.push(await enableAutoUpdate(d));
+      expect(JSON.stringify(d.setMode.mock.calls)).not.toContain(TOKEN);
+    }
+    expect(outcomes).toEqual(["available", "error", "no-token", "up-to-date"]);
+    expect(JSON.stringify(outcomes)).not.toContain(TOKEN);
   });
 });

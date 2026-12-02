@@ -71,6 +71,15 @@ const en = {
   "update.available": "Update {version} available",
   "update.installed": "{version} installed: reload VS Code to apply",
   "update.error": "Update check failed, will retry later",
+  "ext.auto.enabled": "Auto-update enabled. You are on the latest version.",
+  "ext.auto.available": "Auto-update enabled. Version {version} found, installing.",
+  "ext.auto.noToken": "Auto-update not enabled: no GitHub token.",
+  "ext.auto.error": "Auto-update enabled, but the check failed. It will retry later.",
+  "ext.auto.disabled": "Auto-update disabled (no network access).",
+  "update.off": "Updates: off",
+  "update.pending": "Updates: waiting for the next check",
+  "update.btnEnable": "Enable auto-update",
+  "update.btnDisable": "Disable",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -140,6 +149,15 @@ const vi: Record<StringKey, string> = {
   "update.available": "Có bản cập nhật {version}",
   "update.installed": "Đã cài {version}: tải lại VS Code để áp dụng",
   "update.error": "Kiểm tra cập nhật lỗi, sẽ thử lại sau",
+  "ext.auto.enabled": "Đã bật tự cập nhật. Bạn đang dùng bản mới nhất.",
+  "ext.auto.available": "Đã bật tự cập nhật. Tìm thấy bản {version}, đang cài.",
+  "ext.auto.noToken": "Chưa bật tự cập nhật: không có GitHub token.",
+  "ext.auto.error": "Đã bật tự cập nhật nhưng lần kiểm tra lỗi. Sẽ thử lại sau.",
+  "ext.auto.disabled": "Đã tắt tự cập nhật (không gọi mạng).",
+  "update.off": "Cập nhật: đang tắt",
+  "update.pending": "Cập nhật: chờ lần kiểm tra tiếp theo",
+  "update.btnEnable": "Bật tự cập nhật",
+  "update.btnDisable": "Tắt",
 };
 
 export const DICTIONARIES: Record<Lang, Record<StringKey, string>> = { en, vi };

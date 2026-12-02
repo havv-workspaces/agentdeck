@@ -9,6 +9,7 @@ import {
   DEFAULT_REPO,
   applyUpdate,
   runCheck,
+  enableAutoUpdate,
   nextDelayMs,
   normalizeIntervalMs,
   normalizeMode,
@@ -28,17 +29,20 @@ export class Updater implements vscode.Disposable {
   private running = false;
   private notified = "";
   private installed = "";
-  private status: UpdateStatus = { state: "off" };
+  private status: Omit<UpdateStatus, "mode"> = { state: "off" };
+  private skipConfigEvent = false;
   private readonly subs: vscode.Disposable[] = [];
 
   constructor(
     private readonly ctx: vscode.ExtensionContext,
     private readonly lang: () => Lang,
-    private readonly onStatus: (s: UpdateStatus) => void,
+    private readonly onStatus: (s: Omit<UpdateStatus, "mode">) => void,
   ) {
     this.subs.push(
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration("agentdeck.update")) this.schedule(0);
+        if (!e.affectsConfiguration("agentdeck.update")) return;
+        if (this.skipConfigEvent) this.skipConfigEvent = false;
+        else this.schedule(0);
       }),
       ctx.secrets.onDidChange((e) => {
         if (e.key === TOKEN_KEY) this.schedule(0);
@@ -46,7 +50,7 @@ export class Updater implements vscode.Disposable {
     );
   }
 
-  get current(): UpdateStatus {
+  get current(): Omit<UpdateStatus, "mode"> {
     return this.status;
   }
 
@@ -58,7 +62,7 @@ export class Updater implements vscode.Disposable {
     return t(this.lang(), key, vars);
   }
 
-  private set(s: UpdateStatus): void {
+  private set(s: Omit<UpdateStatus, "mode">): void {
     this.status = s;
     this.onStatus(s);
   }
@@ -161,6 +165,39 @@ export class Updater implements vscode.Disposable {
     void vscode.window
       .showInformationMessage(this.tr("ext.update.installed", { version: c.version }), reload)
       .then((p) => (p === reload ? vscode.commands.executeCommand("workbench.action.reloadWindow") : undefined));
+  }
+
+  private async promptToken(): Promise<string | undefined> {
+    return (await vscode.window.showInputBox({ prompt: this.tr("ext.token.prompt"), password: true, ignoreFocusOut: true }))?.trim() || undefined;
+  }
+
+  /** Command "Enable Auto-update": ensure a token, set mode=auto (Global), check now, report. */
+  async enableAuto(): Promise<void> {
+    const outcome = await enableAutoUpdate({
+      getToken: () => this.token(),
+      promptToken: () => this.promptToken(),
+      storeToken: (v) => Promise.resolve(this.ctx.secrets.store(TOKEN_KEY, v)),
+      setMode: async () => {
+        this.skipConfigEvent = true;
+        await this.cfg().update("mode", "auto", vscode.ConfigurationTarget.Global);
+        this.skipConfigEvent = false;
+      },
+      checkNow: async () => {
+        if (this.timer) clearTimeout(this.timer);
+        await this.tick();
+        return this.status.state;
+      },
+    });
+    const key: StringKey =
+      outcome === "no-token" ? "ext.auto.noToken" : outcome === "error" ? "ext.auto.error" : outcome === "available" ? "ext.auto.available" : "ext.auto.enabled";
+    void vscode.window.showInformationMessage(this.tr(key, { version: this.status.version ?? "" }));
+  }
+
+  /** Command "Disable Auto-update": mode=off (Global); stops any pending check. */
+  async disableAuto(): Promise<void> {
+    await this.cfg().update("mode", "off", vscode.ConfigurationTarget.Global);
+    this.schedule(0);
+    void vscode.window.showInformationMessage(this.tr("ext.auto.disabled"));
   }
 
   async setToken(): Promise<void> {
