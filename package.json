@@ -4,6 +4,10 @@
   "description": "Claude Code usage (tokens, cost, context), running agents and machine RAM/CPU per repo.",
   "version": "0.1.0",
   "publisher": "local",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/havv-workspaces/agentdeck"
+  },
   "license": "UNLICENSED",
   "private": true,
   "packageManager": "pnpm@9.15.9",
@@ -42,6 +46,10 @@
         "title": "%cmd.openPanel%"
       },
       {
+        "command": "agentdeck.setGithubToken",
+        "title": "%cmd.setGithubToken%"
+      },
+      {
         "command": "agentdeck.refresh",
         "title": "%cmd.refresh%"
       }
@@ -55,6 +63,24 @@
           "enumDescriptions": ["%setting.language.auto%", "%setting.language.vi%", "%setting.language.en%"],
           "default": "auto",
           "description": "%setting.language%"
+        },
+        "agentdeck.update.mode": {
+          "type": "string",
+          "enum": ["off", "notify", "auto"],
+          "enumDescriptions": ["%setting.update.mode.off%", "%setting.update.mode.notify%", "%setting.update.mode.auto%"],
+          "default": "off",
+          "description": "%setting.update.mode%"
+        },
+        "agentdeck.update.repo": {
+          "type": "string",
+          "default": "havv-workspaces/agentdeck",
+          "description": "%setting.update.repo%"
+        },
+        "agentdeck.update.intervalHours": {
+          "type": "number",
+          "default": 24,
+          "minimum": 1,
+          "description": "%setting.update.intervalHours%"
         },
         "agentdeck.claudeDir": {
           "type": "string",
@@ -103,7 +129,7 @@
     "build:web": "vite build --config webview/vite.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p webview/tsconfig.json",
     "test": "vitest run",
-    "package": "pnpm build && vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links --out agentdeck-0.1.0.vsix"
+    "package": "pnpm build && vsce package --no-dependencies --allow-missing-repository --out agentdeck-0.1.0.vsix"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -1,12 +1,16 @@
 import * as vscode from "vscode";
 import { t } from "../i18n/strings";
 import { Controller } from "./controller";
+import { Updater } from "./updater/updater";
 import { webviewHtml } from "./webviewHtml";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const controller = new Controller(context);
   context.subscriptions.push(controller);
   await controller.start();
+  const updater = new Updater(context, () => controller.lang(), (s) => controller.setUpdateStatus(s));
+  context.subscriptions.push(updater);
+  updater.start();
 
   const webviewOptions = (): vscode.WebviewOptions => ({
     enableScripts: true,
@@ -42,6 +46,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         sub.dispose();
       });
     }),
+    vscode.commands.registerCommand("agentdeck.setGithubToken", () => updater.setToken()),
     vscode.commands.registerCommand("agentdeck.refresh", () => controller.refresh()),
   );
 }

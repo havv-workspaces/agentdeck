@@ -99,11 +99,24 @@ React + Vite, màu theo biến CSS VS Code. Hiển thị: tổng quan, bảng th
 
 ## 11. Settings
 
-`agentdeck.repos`, `agentdeck.capacityPath`, `agentdeck.contextThresholds`, `agentdeck.contextWindows`, `agentdeck.pricing`, `agentdeck.claudeDir` (mặc định `~/.claude`).
+`agentdeck.repos`, `agentdeck.capacityPath`, `agentdeck.contextThresholds`, `agentdeck.contextWindows`, `agentdeck.pricing`, `agentdeck.claudeDir` (mặc định `~/.claude`), `agentdeck.language`, `agentdeck.update.mode|repo|intervalHours`.
 
 ## 12. Đóng gói và phát hành (M7)
 
 `pnpm package` -> `agentdeck-0.1.0.vsix` (publisher `local`, engines.vscode `^1.90`). Workflow `release.yml`: tag `vX.Y.Z` -> build/test/package -> GitHub Release. Chưa tag/push.
+
+## 12b. Tự cập nhật (updater)
+
+Mã: `src/extension/updater/core.ts` (thuần, không import vscode, I/O truyền vào nên test không cần mạng) và `updater.ts` (lịch, UI, SecretStorage).
+
+- Setting `agentdeck.update.mode`: `off` (mặc định, KHÔNG gọi mạng) | `notify` | `auto`; `agentdeck.update.repo` (mặc định `havv-workspaces/agentdeck`, phải khớp `owner/name`); `agentdeck.update.intervalHours` (mặc định 24). Kiểm tra khi khởi động (trễ 15 s) rồi định kỳ. Không chạy khi `ExtensionMode.Development`.
+- Nguồn: `GET /repos/{repo}/releases/latest`; chọn asset `agentdeck-x.y.z.vsix` có x.y.z trùng tag; bỏ prerelease/draft và tag không phải semver thuần. Chỉ nâng cấp lên bản MỚI hơn (so semver), không hạ cấp.
+- Token (repo private): SecretStorage (lệnh `AgentDeck: Set GitHub Token`) rồi tới `$GITHUB_TOKEN`. Không chạy `gh auth token`, không đọc file credential. Không có token: không gửi request nào, panel hiện "chưa có token". Token không bao giờ vào settings/log/thông báo lỗi (lỗi chỉ gồm mã HTTP).
+- Chỉ gửi header `Authorization`, `Accept`, `User-Agent: agentdeck-updater`, `X-GitHub-Api-Version`. Không gửi dữ liệu phiên/chi phí.
+- `notify`: thông báo với nút "Cập nhật" / "Bỏ qua phiên bản này" (nhớ bản đã bỏ qua trong globalState). `auto`: tải qua `/releases/assets/{id}` (`Accept: application/octet-stream`, chỉ repo đã cấu hình), kiểm tra kích thước (khớp metadata, tối đa 100 MB) và SHA256 nếu release có `digest` hoặc file `agentdeck-x.y.z.vsix.sha256`/`SHA256SUMS`; lưu vào globalStorage; cài bằng `workbench.extensions.command.installFromVSIX`; chỉ nhắc reload (nút "Tải lại"), không tự reload.
+- Lỗi mạng/rate limit: lùi theo cấp số nhân 5 phút ... tối đa 6 giờ, tôn trọng `Retry-After`/`x-ratelimit-reset`; không báo lỗi liên tục.
+- Phát hành bản mới: nâng `version` trong `package.json`, commit, tạo tag `vX.Y.Z` và push tag; `release.yml` kiểm tra tag khớp version, build, tạo `agentdeck-X.Y.Z.vsix` + `.sha256` và Release. Updater chỉ thấy Release "latest" không phải prerelease.
+- Chưa kiểm chứng với Release thật (chưa có); phần mạng được test bằng mock fetch.
 
 ## 13. Cần user xác nhận
 

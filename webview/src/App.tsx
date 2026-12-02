@@ -56,9 +56,22 @@ export function App() {
       <Agents rows={snap.agents} now={snap.generatedAt} lang={lang} t={t} />
       <Hardware hw={snap.hardware} cpu={cpu} lang={lang} t={t} />
       <Capacity state={snap.capacity} lang={lang} t={t} />
+      <UpdateLine u={snap.update} t={t} />
       {snap.skippedLines > 0 && <p className="muted">{t("app.skipped", { n: fmtNum(snap.skippedLines, lang) })}</p>}
     </main>
   );
+}
+
+function UpdateLine({ u, t }: { u: Snapshot["update"]; t: T }) {
+  const v = u.version ?? "";
+  const text =
+    u.state === "no-token" ? t("update.noToken")
+    : u.state === "up-to-date" ? t("update.upToDate")
+    : u.state === "available" ? t("update.available", { version: v })
+    : u.state === "installed" ? t("update.installed", { version: v })
+    : u.state === "error" ? t("update.error")
+    : "";
+  return text ? <p className="muted small">{text}</p> : null;
 }
 
 function Overview({ snap, lang, t }: { snap: Snapshot } & P) {

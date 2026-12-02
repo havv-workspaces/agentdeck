@@ -11,5 +11,12 @@
   "setting.capacityPath": "Optional path to a capacity.json file. Empty or missing file = block hidden.",
   "setting.contextThresholds": "Context usage percent thresholds: >= compact suggests /compact, >= warn is a strong warning. Defaults are unverified.",
   "setting.contextWindows": "Context window size in tokens by model-name prefix; key 'default' is the fallback. Defaults are unverified.",
-  "setting.pricing": "USD per million tokens by model, used only when Claude Code reports hasUnknownModelCost. Example: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}"
+  "setting.pricing": "USD per million tokens by model, used only when Claude Code reports hasUnknownModelCost. Example: {\"model-x\": {\"input\": 3, \"output\": 15, \"cacheRead\": 0.3, \"cacheWrite\": 3.75}}",
+  "cmd.setGithubToken": "AgentDeck: Set GitHub Token",
+  "setting.update.mode": "Self-update from GitHub Releases. off (default) = no network at all; notify = ask before installing; auto = download, verify and install automatically (reload is always left to you). Needs a GitHub token (command \"AgentDeck: Set GitHub Token\" or $GITHUB_TOKEN) because the repo is private.",
+  "setting.update.mode.off": "Never contact GitHub",
+  "setting.update.mode.notify": "Check and show a notification",
+  "setting.update.mode.auto": "Check, download, verify and install",
+  "setting.update.repo": "GitHub repository (owner/name) whose Releases carry agentdeck-x.y.z.vsix.",
+  "setting.update.intervalHours": "Hours between update checks (checked at startup and then periodically)."
 }

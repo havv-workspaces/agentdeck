@@ -57,6 +57,20 @@ const en = {
   "ext.capacity.within": "{running} running, within the safe limit ({safe}, max {max}).",
   "ext.capacity.over": "{running} running exceeds the maximum ({max}): swap/OOM risk.",
   "ext.capacity.warn": "{running} running exceeds the safe limit ({safe}); maximum is {max}.",
+  "ext.update.available": "AgentDeck {version} is available.",
+  "ext.update.btnUpdate": "Update",
+  "ext.update.btnSkip": "Skip this version",
+  "ext.update.installed": "AgentDeck {version} installed. Reload to apply.",
+  "ext.update.btnReload": "Reload",
+  "ext.update.failed": "AgentDeck update failed: {reason}",
+  "ext.token.prompt": "GitHub token for AgentDeck updates (stored in VS Code SecretStorage; empty = remove)",
+  "ext.token.saved": "GitHub token saved.",
+  "ext.token.cleared": "GitHub token removed.",
+  "update.noToken": "Updates: no GitHub token (run \"AgentDeck: Set GitHub Token\")",
+  "update.upToDate": "Updates: up to date",
+  "update.available": "Update {version} available",
+  "update.installed": "{version} installed: reload VS Code to apply",
+  "update.error": "Update check failed, will retry later",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -112,6 +126,20 @@ const vi: Record<StringKey, string> = {
   "ext.capacity.within": "{running} đang chạy, trong giới hạn an toàn ({safe}, tối đa {max}).",
   "ext.capacity.over": "{running} đang chạy vượt mức tối đa ({max}): nguy cơ swap/OOM.",
   "ext.capacity.warn": "{running} đang chạy vượt giới hạn an toàn ({safe}); tối đa là {max}.",
+  "ext.update.available": "AgentDeck {version} đã có bản mới.",
+  "ext.update.btnUpdate": "Cập nhật",
+  "ext.update.btnSkip": "Bỏ qua phiên bản này",
+  "ext.update.installed": "Đã cài AgentDeck {version}. Tải lại VS Code để áp dụng.",
+  "ext.update.btnReload": "Tải lại",
+  "ext.update.failed": "Cập nhật AgentDeck thất bại: {reason}",
+  "ext.token.prompt": "GitHub token cho cập nhật AgentDeck (lưu trong SecretStorage của VS Code; để trống = xoá)",
+  "ext.token.saved": "Đã lưu GitHub token.",
+  "ext.token.cleared": "Đã xoá GitHub token.",
+  "update.noToken": "Cập nhật: chưa có GitHub token (chạy \"AgentDeck: Đặt GitHub Token\")",
+  "update.upToDate": "Cập nhật: đang là bản mới nhất",
+  "update.available": "Có bản cập nhật {version}",
+  "update.installed": "Đã cài {version}: tải lại VS Code để áp dụng",
+  "update.error": "Kiểm tra cập nhật lỗi, sẽ thử lại sau",
 };
 
 export const DICTIONARIES: Record<Lang, Record<StringKey, string>> = { en, vi };

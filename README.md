@@ -27,6 +27,14 @@ Có giao diện: React chạy trong webview của VS Code (panel + view ở side
 
 Giao diện webview và các chuỗi của extension hỗ trợ Tiếng Việt và English. Setting `agentdeck.language`: `auto` (mặc định: VS Code đang để `vi` thì dùng tiếng Việt, còn lại English) | `vi` | `en`. Đổi setting là các view đang mở cập nhật ngay, không cần cài lại. Tên lệnh và mô tả setting (manifest) theo ngôn ngữ hiển thị của VS Code (`package.nls*.json`), không theo `agentdeck.language`. Chuỗi nằm ở một chỗ: `src/i18n/strings.ts`; thêm khoá vào cả hai ngôn ngữ (test kiểm tra).
 
+## Tự cập nhật
+
+Mặc định TẮT (`agentdeck.update.mode` = `off`, không gọi mạng). Bật: Settings → `agentdeck.update.mode` = `notify` (hỏi trước khi cài) hoặc `auto` (tự tải, kiểm tra SHA256/kích thước, cài; việc reload VS Code vẫn do bạn bấm). Nguồn là GitHub Releases của `agentdeck.update.repo` (mặc định `havv-workspaces/agentdeck`), kiểm tra khi khởi động rồi mỗi `agentdeck.update.intervalHours` (24h). Chỉ nâng lên bản mới hơn, không chạy khi đang dev.
+
+Repo private nên cần token (quyền đọc Contents của repo): chạy lệnh `AgentDeck: Set GitHub Token` (lưu trong SecretStorage của VS Code, để trống = xoá), hoặc đặt biến môi trường `GITHUB_TOKEN` trước khi mở VS Code. Không có token thì không gọi gì cả và panel ghi "chưa có token". Extension không chạy `gh` và không đọc file credential.
+
+Phát hành bản mới để updater thấy: nâng `version` trong `package.json`, commit, `git tag vX.Y.Z` rồi push tag; workflow tạo Release có `agentdeck-X.Y.Z.vsix` và `.sha256`.
+
 ## Phát triển
 
 ```
@@ -58,7 +66,7 @@ Sau khi cài, khởi động lại VS Code. Mở giao diện bằng icon AgentDe
 
 Hiện chỉ đã thử trên Windows. Đọc `~/.claude` theo đường dẫn home của từng hệ điều hành nên macOS/Linux kỳ vọng chạy được nhưng chưa kiểm chứng; phần đo GPU chưa làm (hiển thị n/a).
 
-Cấu hình (VS Code Settings, gõ "agentdeck"): `agentdeck.capacityPath` (đường dẫn `capacity.json` do llm-bench ghi), `agentdeck.repos`, `agentdeck.pricing`, ngưỡng compact/clear.
+Cấu hình (VS Code Settings, gõ "agentdeck"): `agentdeck.language`, `agentdeck.update.*`, `agentdeck.capacityPath` (đường dẫn `capacity.json` do llm-bench ghi), `agentdeck.repos`, `agentdeck.pricing`, ngưỡng compact/clear.
 
 ## Giấy phép
 

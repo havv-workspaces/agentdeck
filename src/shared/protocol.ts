@@ -110,9 +110,16 @@ export type CapacityState =
   | { kind: "unsupported"; reason: string }
   | { kind: "ok"; view: CapacityView };
 
+export interface UpdateStatus {
+  /** off: updates disabled (default) | no-token: enabled but no GitHub token | installed: reload to apply */
+  state: "off" | "no-token" | "up-to-date" | "available" | "installed" | "error";
+  version?: string;
+}
+
 export interface Snapshot {
   /** resolved UI language (setting agentdeck.language + VS Code language) */
   lang: Lang;
+  update: UpdateStatus;
   generatedAt: number;
   repos: RepoRow[];
   sessions: SessionRow[];

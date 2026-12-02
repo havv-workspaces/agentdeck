@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import { type Lang, resolveLang } from "../i18n/strings";
-import type { CapacityState, HostToWebview, Snapshot, WebviewToHost } from "../shared/protocol";
+import type { CapacityState, HostToWebview, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
 import { RepoAssigner, loadSubmodules } from "./assign";
 import { readCapacityFile, withAgentWarning } from "./capacity";
 import { normalizeContextSettings } from "./context";
@@ -25,6 +25,7 @@ export class Controller implements vscode.Disposable {
   private readonly sampler = new HardwareSampler();
   private readonly targets = new Set<Target>();
   private assigner = new RepoAssigner([]);
+  private updateStatus: UpdateStatus = { state: "off" };
   private capacity: CapacityState = { kind: "hidden" };
   private capacityAt = 0;
   private timer: NodeJS.Timeout | undefined;
@@ -43,6 +44,11 @@ export class Controller implements vscode.Disposable {
     this.timer = setInterval(() => {
       if (this.anyVisible()) void this.post();
     }, SAMPLE_MS);
+  }
+
+  setUpdateStatus(s: UpdateStatus): void {
+    this.updateStatus = s;
+    void this.post();
   }
 
   /** Resolved UI language from agentdeck.language ("auto" follows the VS Code language). */
@@ -118,6 +124,7 @@ export class Controller implements vscode.Disposable {
       hardware: this.sampler.sample(),
       capacity: (running) => withAgentWarning(capacity, running, this.lang()),
       lang: this.lang(),
+      update: this.updateStatus,
       isAlive: pidAlive,
       now: Date.now(),
     });

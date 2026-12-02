@@ -7,6 +7,7 @@ import type {
   SessionRow,
   Snapshot,
   Tokens,
+  UpdateStatus,
 } from "../shared/protocol";
 import type { RepoAssigner } from "./assign";
 import { type ContextSettings, contextInfo } from "./context";
@@ -34,6 +35,7 @@ export interface SnapshotInput {
   capacity: (runningAgents: number) => CapacityState;
   isAlive: (pid: number) => boolean;
   lang?: Lang;
+  update?: UpdateStatus;
   now: number;
 }
 
@@ -178,6 +180,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
 
   return {
     lang: inp.lang ?? "en",
+    update: inp.update ?? { state: "off" },
     generatedAt: inp.now,
     repos: [...repos.values()].sort((a, b) => b.costUSD - a.costUSD || b.total.output - a.total.output),
     sessions: sessions.slice(0, 50),
