@@ -33,7 +33,28 @@ pnpm package                      # ra agentdeck-0.1.0.vsix
 
 ## Cài đặt
 
-Tải `.vsix` ở trang Releases (cần quyền Read repo), rồi `code --install-extension agentdeck-x.y.z.vsix`. Bản cài từ file không tự cập nhật.
+Yêu cầu: VS Code >= 1.90 và lệnh `code` có trong PATH (VS Code: `Ctrl/Cmd+Shift+P` → "Shell Command: Install 'code' command in PATH" trên macOS/Linux; Windows tự có).
+
+**Cách 1: tải bản phát hành** (cần quyền Read repo): tải `agentdeck-x.y.z.vsix` ở trang Releases, rồi:
+
+```
+code --install-extension agentdeck-x.y.z.vsix
+```
+
+**Cách 2: tự build từ mã nguồn** (Node >= 20, pnpm):
+
+| Hệ điều hành | Lệnh |
+|---|---|
+| Windows (PowerShell) | `pnpm install --ignore-workspace; pnpm package; code --install-extension .\agentdeck-0.1.0.vsix` |
+| macOS / Linux | `pnpm install --ignore-workspace && pnpm package && code --install-extension ./agentdeck-0.1.0.vsix` |
+
+Nếu chưa có `pnpm`: `corepack enable` (đi kèm Node) hoặc `npm i -g pnpm`.
+
+Sau khi cài, khởi động lại VS Code. Mở giao diện bằng icon AgentDeck ở thanh bên hoặc lệnh `AgentDeck: Open Panel`. Bản cài từ file không tự cập nhật; muốn cập nhật thì cài lại `.vsix` mới.
+
+Hiện chỉ đã thử trên Windows. Đọc `~/.claude` theo đường dẫn home của từng hệ điều hành nên macOS/Linux kỳ vọng chạy được nhưng chưa kiểm chứng; phần đo GPU chưa làm (hiển thị n/a).
+
+Cấu hình (VS Code Settings, gõ "agentdeck"): `agentdeck.capacityPath` (đường dẫn `capacity.json` do llm-bench ghi), `agentdeck.repos`, `agentdeck.pricing`, ngưỡng compact/clear.
 
 ## Giấy phép
 
