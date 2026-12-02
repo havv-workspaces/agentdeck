@@ -46,11 +46,13 @@ Whitelist đề xuất cho `sessions/*.json` (chỉ đọc các khoá này, bỏ
 | `pid` | kiểm tra tiến trình còn sống (`process.kill(pid, 0)`) |
 | `sessionId` | nối với jsonl |
 | `cwd` | gán repo |
+| `name` | tên phiên, CHỈ để hiển thị cục bộ trong webview (`Tên (id)`); không ghi log, không đưa vào lỗi, không gửi đi, không lưu ra file |
 | `status` | trạng thái phiên |
 | `startedAt`, `updatedAt`, `statusUpdatedAt` | thời gian |
 | `kind`, `entrypoint`, `version` | nhãn loại phiên / bản Claude Code |
 
-LOẠI TRỪ có chủ đích: `name`/`nameSource`/`nameSince` (tên phiên có thể sinh từ nội dung hội thoại), `messagingSocketPath`, `procStart`, `peerProtocol`, `peerFeatures`, `pidDomain`, `asksForConvertedSkills`.
+LOẠI TRỪ có chủ đích: `nameSource`/`nameSince`, `messagingSocketPath`, `procStart`, `peerProtocol`, `peerFeatures`, `pidDomain`, `asksForConvertedSkills`. Ghi chú: `name` từng bị loại vì có thể sinh từ nội dung hội thoại; user đã chấp thuận đọc lại nhưng chỉ cho hiển thị cục bộ (test sentinel đảm bảo `name` chỉ xuất hiện ở `sessions[].name` của snapshot).
+
 
 `subagents/*.meta.json` (khoá thật: `agentType, isBuiltIn, launchedWithDefaults, description, toolUseId, spawnDepth, requestShape, requestNonInteractive, model, modelNotNamed, pickedEffortModel, finished, isFork`): đọc `agentType, model, spawnDepth, finished, isFork`. Loại `description` (có thể là nội dung nhiệm vụ) và `toolUseId`.
 

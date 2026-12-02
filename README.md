@@ -20,8 +20,12 @@ Có giao diện: React chạy trong webview của VS Code (panel + view ở side
 ## Dữ liệu và quyền riêng tư
 
 - Chỉ đọc trên máy người cài, không gửi dữ liệu đi đâu.
-- Nguồn: `~/.claude/projects/*/*.jsonl` (`message.usage`, bản ghi `cost-state`, `cwd`), `subagents/*.meta.json`, `sessions/*.json` (trường trạng thái).
+- Nguồn: `~/.claude/projects/*/*.jsonl` (`message.usage`, bản ghi `cost-state`, `cwd`), `subagents/*.meta.json`, `sessions/*.json` (trường trạng thái và `name` để hiển thị tên phiên dạng `Tên (id)`; `name` chỉ hiện trong webview, không ghi log/lỗi/file, không gửi đi).
 - Không đọc nội dung hội thoại; không đọc `ide/*.lock` (chứa token xác thực).
+
+## Ngôn ngữ
+
+Giao diện webview và các chuỗi của extension hỗ trợ Tiếng Việt và English. Setting `agentdeck.language`: `auto` (mặc định: VS Code đang để `vi` thì dùng tiếng Việt, còn lại English) | `vi` | `en`. Đổi setting là các view đang mở cập nhật ngay, không cần cài lại. Tên lệnh và mô tả setting (manifest) theo ngôn ngữ hiển thị của VS Code (`package.nls*.json`), không theo `agentdeck.language`. Chuỗi nằm ở một chỗ: `src/i18n/strings.ts`; thêm khoá vào cả hai ngôn ngữ (test kiểm tra).
 
 ## Phát triển
 
