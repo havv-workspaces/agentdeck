@@ -45,10 +45,10 @@ code --install-extension agentdeck-x.y.z.vsix
 
 | Hệ điều hành | Lệnh |
 |---|---|
-| Windows (PowerShell) | `pnpm install --ignore-workspace; pnpm package; code --install-extension .\agentdeck-0.1.0.vsix` |
-| macOS / Linux | `pnpm install --ignore-workspace && pnpm package && code --install-extension ./agentdeck-0.1.0.vsix` |
+| Windows (PowerShell) | `corepack pnpm install --ignore-workspace; corepack pnpm package; code --install-extension .\agentdeck-0.1.0.vsix` |
+| macOS / Linux | `corepack pnpm install --ignore-workspace && corepack pnpm package && code --install-extension ./agentdeck-0.1.0.vsix` |
 
-Nếu chưa có `pnpm`: `corepack enable` (đi kèm Node) hoặc `npm i -g pnpm`.
+Chạy trong thư mục `agentdeck` (file `.vsix` được tạo ở đây). `corepack` đi kèm Node nên không cần cài `pnpm`; muốn gõ `pnpm` trực tiếp thì `npm i -g pnpm`.
 
 Sau khi cài, khởi động lại VS Code. Mở giao diện bằng icon AgentDeck ở thanh bên hoặc lệnh `AgentDeck: Open Panel`. Bản cài từ file không tự cập nhật; muốn cập nhật thì cài lại `.vsix` mới.
 
