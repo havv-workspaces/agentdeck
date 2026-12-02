@@ -89,7 +89,7 @@ Token gán theo `cwd` của TỪNG dòng; chi phí (cấp phiên) gán theo `cwd
 
 RAM: `os.totalmem/freemem`. CPU: chênh lệch `os.cpus()` giữa hai lần lấy mẫu (2 s, chỉ khi view hiển thị). GPU: `n/a` ở v0.1.
 
-Capacity (`agentdeck.capacityPath`): chưa đặt/không có file -> ẩn khối. Reader khoan dung: `schemaVersion` major = 1, bỏ qua trường lạ, hiển thị `recommendations` nếu có. Schema chưa ràng buộc. TODO: chốt schema cùng llm-bench khi được duyệt.
+Capacity (`agentdeck.capacityPath`): chưa đặt/không có file -> ẩn khối. Hợp đồng: llm-bench `capacity.json` schema v1 (repo llm-bench, commit 307dccb; `schema/capacity.schema.json`, `docs/schema.md`). Reader nhận mọi `1.x.y`, từ chối major khác (hiện "unsupported"), bỏ qua trường lạ, bỏ qua phần tử sai dạng thay vì ném lỗi. Hiển thị: machine, runtime, kết quả (genTokensPerSec, promptTokensPerSec, ttftMs, peakRssBytes), `recommendations` (parallelAgents safe/max + availableRamBytes/agentRssBytes, models, notes). Cảnh báo: số agent đang chạy (phiên có pid còn sống) > `safe` -> warn, > `max` -> over. Fixture test: bản sao nguyên văn `examples/` của llm-bench (xem `test/fixtures/capacity/SOURCE.txt`).
 
 ## 10. Webview (M6)
 

@@ -1,0 +1,3 @@
+Copied unmodified from llm-bench (d:/Workspaces/python/apps/llm-bench), directory examples/, at commit 307dccb.
+Contract: capacity.json schema v1 (schema/capacity.schema.json, docs/schema.md in that repo).
+Re-copy when the schema changes; do not edit these files by hand.
