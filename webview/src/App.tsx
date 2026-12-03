@@ -12,10 +12,12 @@ import type {
   WebviewToHost,
 } from "../../src/shared/protocol";
 import { type Lang, type StringKey, sessionLabel, t as tr } from "../../src/i18n/strings";
+import { SettingsPage } from "./Settings";
 import { adviceFor, fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "./format";
 
 declare function acquireVsCodeApi(): { postMessage(m: WebviewToHost): void };
 const vscode = acquireVsCodeApi();
+const post = (m: WebviewToHost) => vscode.postMessage(m);
 
 type T = (key: StringKey, vars?: Record<string, string | number>) => string;
 type P = { lang: Lang; t: T };
@@ -28,6 +30,7 @@ const statusText = (status: string, t: T): string =>
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [cpu, setCpu] = useState<number[]>([]);
+  const [page, setPage] = useState<"main" | "settings">("main");
 
   useEffect(() => {
     const onMsg = (e: MessageEvent<HostToWebview>) => {
@@ -44,6 +47,7 @@ export function App() {
   if (!snap) return <p className="muted pad">{tr("en", "app.loading")}</p>;
   const lang = snap.lang;
   const t: T = (key, vars) => tr(lang, key, vars);
+  if (page === "settings") return <SettingsPage snap={snap} t={t} post={post} onBack={() => setPage("main")} />;
   return (
     <main>
       <header className="row between">
@@ -62,6 +66,9 @@ export function App() {
             ))}
           </span>
           <button onClick={() => vscode.postMessage({ type: "refresh" })}>{t("app.refresh")}</button>
+          <button title={t("settings.open")} aria-label={t("settings.open")} onClick={() => setPage("settings")}>
+            {"\u2699"}
+          </button>
         </span>
       </header>
       <Overview snap={snap} lang={lang} t={t} />

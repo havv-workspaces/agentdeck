@@ -1,4 +1,4 @@
-import type { Lang } from "../i18n/strings";
+import type { Lang, LangSetting } from "../i18n/strings";
 
 // Data contract between the extension host and the webview. Numbers/status only, never content.
 
@@ -120,9 +120,55 @@ export interface UpdateStatus {
   version?: string;
 }
 
+/** Where the session-handoff plugin config is read/written. `path` must be one of the known repos. */
+export type HandoffScope = { kind: "user" } | { kind: "workspace" } | { kind: "submodule"; path: string };
+
+/** Keys and value shapes of the plugin's session-handoff.json (owned by the session-handoff plugin). */
+export interface HandoffValues {
+  mode: "off" | "remind" | "auto";
+  remindAt: number;
+  autoAt: number;
+  contextWindow: number | Record<string, number>;
+  maxChain: number;
+  continue: boolean;
+  handoffDir: string;
+  perSubmodule: boolean;
+  gitnexusIndex: "off" | "auto";
+  language: "auto" | "vi" | "en";
+}
+
+export interface PluginStatus {
+  installed: boolean;
+  version: string;
+}
+
+export interface HandoffState {
+  scope: HandoffScope;
+  /** file that Save would write; "" when the scope cannot be resolved (no workspace / unknown repo) */
+  file: string;
+  exists: boolean;
+  /** known keys present in the file */
+  present: string[];
+  /** known keys present but invalid (the plugin ignores them) */
+  invalid: string[];
+  /** file exists but is not a JSON object: saving is refused */
+  broken: boolean;
+  /** file values over the plugin defaults */
+  values: HandoffValues;
+  plugin: PluginStatus;
+  scopes: { workspace: string | null; repos: string[] };
+}
+
+/** Settings writable from the webview (VS Code settings, Global). */
+export type SettingKey = "language" | "update.mode" | "contextWindows" | "contextThresholds";
+
 export interface Snapshot {
   /** resolved UI language (setting agentdeck.language + VS Code language) */
   lang: Lang;
+  /** raw agentdeck.language (auto|vi|en) */
+  langSetting: LangSetting;
+  /** effective agentdeck.contextWindows (default entry included) */
+  windows: Record<string, number>;
   update: UpdateStatus;
   generatedAt: number;
   repos: RepoRow[];
@@ -135,10 +181,21 @@ export interface Snapshot {
   skippedLines: number;
 }
 
-export type HostToWebview = { type: "snapshot"; snapshot: Snapshot };
+export type HostToWebview =
+  | { type: "snapshot"; snapshot: Snapshot }
+  | { type: "handoffState"; state: HandoffState }
+  | { type: "handoffSaved"; ok: boolean; errors: { field: string; code: string }[]; file: string }
+  | { type: "handoffDirPicked"; dir: string | null };
 export type WebviewToHost =
   | { type: "ready" }
   | { type: "refresh" }
   | { type: "visible"; visible: boolean }
   | { type: "updateAction"; action: "enable" | "disable" }
-  | { type: "setLanguage"; value: "vi" | "en" };
+  | { type: "setLanguage"; value: "vi" | "en" }
+  | { type: "setSetting"; key: SettingKey; value: unknown }
+  | { type: "hoLoad"; scope: HandoffScope }
+  | { type: "hoSave"; scope: HandoffScope; config: unknown }
+  | { type: "hoPickDir"; scope: HandoffScope }
+  | { type: "copyInstall" }
+  | { type: "checkUpdate" }
+  | { type: "setToken" };

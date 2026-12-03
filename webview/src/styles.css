@@ -43,5 +43,12 @@ button { color: var(--vscode-button-foreground); background: var(--vscode-button
 .lang button:first-child { border-radius: 2px 0 0 2px; }
 .lang button:last-child { border-radius: 0 2px 2px 0; border-left: 0; }
 .lang button.active { background: var(--vscode-button-background); color: var(--vscode-button-foreground); font-weight: 600; }
+input[type="text"], input[type="number"], select { color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, #888)); padding: 2px 6px; border-radius: 2px; max-width: 100%; box-sizing: border-box; }
+input[type="number"] { width: 7em; }
+.form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.form label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+button:disabled { opacity: 0.5; cursor: default; }
+pre { white-space: pre-wrap; word-break: break-all; margin: 4px 0; }
+.banner.ok { border-left-color: var(--vscode-testing-iconPassed, #3fb950); }
 .advice.ok { color: var(--vscode-descriptionForeground); }
 button:hover { background: var(--vscode-button-hoverBackground); }

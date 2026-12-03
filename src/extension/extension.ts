@@ -58,6 +58,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const pick = await vscode.window.showQuickPick(items, { placeHolder: t(controller.lang(), "ext.lang.pick") });
       if (pick) await controller.setLanguage(pick.value);
     }),
+    vscode.commands.registerCommand("agentdeck.checkUpdateNow", () => updater.checkNow()),
     vscode.commands.registerCommand("agentdeck.refresh", () => controller.refresh()),
   );
 }

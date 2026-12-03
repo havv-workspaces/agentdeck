@@ -4,6 +4,8 @@ import * as vscode from "vscode";
 import { type Lang, parseLangSetting, resolveLang } from "../i18n/strings";
 import type { CapacityState, HostToWebview, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
 import { normalizeMode } from "./updater/core";
+import { claudeHomeDir } from "./handoff/config";
+import { type SettingsDeps, handleSettingsMessage } from "./settingsService";
 import { RepoAssigner, loadSubmodules } from "./assign";
 import { readCapacityFile, withAgentWarning } from "./capacity";
 import { normalizeContextSettings } from "./context";
@@ -17,6 +19,7 @@ interface Target {
   visible: () => boolean;
 }
 
+const SETTINGS_TYPES = new Set(["setSetting", "hoLoad", "hoSave", "hoPickDir", "copyInstall", "checkUpdate", "setToken"]);
 const SAMPLE_MS = 2000;
 const CAPACITY_REFRESH_MS = 5000;
 
@@ -26,6 +29,7 @@ export class Controller implements vscode.Disposable {
   private readonly sampler = new HardwareSampler();
   private readonly targets = new Set<Target>();
   private assigner = new RepoAssigner([]);
+  private repoPaths: string[] = [];
   private updateStatus: Omit<UpdateStatus, "mode"> = { state: "off" };
   private capacity: CapacityState = { kind: "hidden" };
   private capacityAt = 0;
@@ -78,6 +82,7 @@ export class Controller implements vscode.Disposable {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const override = (cfg.get<string[]>("repos") ?? []).filter((p) => typeof p === "string" && p.trim());
     const paths = override.length ? override : root ? await loadSubmodules(root) : [];
+    this.repoPaths = paths;
     this.assigner = new RepoAssigner(paths, root);
     this.capacityAt = 0;
   }
@@ -93,6 +98,8 @@ export class Controller implements vscode.Disposable {
     this.targets.add(t);
     const sub = webview.onDidReceiveMessage((m: WebviewToHost) => {
       if (m?.type === "ready" || m?.type === "visible") void this.post();
+      else if (m && typeof m === "object" && SETTINGS_TYPES.has(m.type))
+        void handleSettingsMessage(m, this.settingsDeps(), (msg) => void webview.postMessage(msg));
       else if (m?.type === "refresh") void this.refresh();
       else if (m?.type === "setLanguage" && (m.value === "vi" || m.value === "en")) void this.setLanguage(m.value);
       else if (m?.type === "updateAction" && (m.action === "enable" || m.action === "disable"))
@@ -102,6 +109,30 @@ export class Controller implements vscode.Disposable {
       this.targets.delete(t);
       sub.dispose();
     });
+  }
+
+  private settingsDeps(): SettingsDeps {
+    return {
+      claudeHome: claudeHomeDir(),
+      workspaceRoot: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+      repos: this.repoPaths,
+      updateSetting: async (key, value) => {
+        const [section, name] = key === "update.mode" ? ["agentdeck.update", "mode"] : ["agentdeck", key];
+        await vscode.workspace.getConfiguration(section).update(name!, value, vscode.ConfigurationTarget.Global);
+      },
+      pickFolder: async (defaultDir) => {
+        const r = await vscode.window.showOpenDialog({
+          canSelectFolders: true,
+          canSelectFiles: false,
+          canSelectMany: false,
+          ...(defaultDir ? { defaultUri: vscode.Uri.file(defaultDir) } : {}),
+        });
+        return r?.[0]?.fsPath;
+      },
+      copy: (text) => Promise.resolve(vscode.env.clipboard.writeText(text)),
+      checkUpdateNow: () => Promise.resolve(vscode.commands.executeCommand("agentdeck.checkUpdateNow")).then(() => undefined),
+      setToken: () => Promise.resolve(vscode.commands.executeCommand("agentdeck.setGithubToken")).then(() => undefined),
+    };
   }
 
   private anyVisible(): boolean {
@@ -134,6 +165,7 @@ export class Controller implements vscode.Disposable {
       hardware: this.sampler.sample(),
       capacity: (running) => withAgentWarning(capacity, running, this.lang()),
       lang: this.lang(),
+      langSetting: parseLangSetting(cfg.get("language")) ?? "auto",
       update: { ...this.updateStatus, mode: normalizeMode(vscode.workspace.getConfiguration("agentdeck.update").get("mode")) },
       isAlive: pidAlive,
       now: Date.now(),

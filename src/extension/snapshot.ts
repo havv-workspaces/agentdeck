@@ -1,4 +1,4 @@
-import type { Lang } from "../i18n/strings";
+import type { Lang, LangSetting } from "../i18n/strings";
 import type {
   AgentRow,
   CapacityState,
@@ -35,6 +35,7 @@ export interface SnapshotInput {
   capacity: (runningAgents: number) => CapacityState;
   isAlive: (pid: number) => boolean;
   lang?: Lang;
+  langSetting?: LangSetting;
   update?: UpdateStatus;
   now: number;
 }
@@ -180,6 +181,8 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
 
   return {
     lang: inp.lang ?? "en",
+    langSetting: inp.langSetting ?? "auto",
+    windows: inp.context.windows,
     update: inp.update ?? { mode: "off", state: "off" },
     generatedAt: inp.now,
     repos: [...repos.values()].sort((a, b) => b.costUSD - a.costUSD || b.total.output - a.total.output),

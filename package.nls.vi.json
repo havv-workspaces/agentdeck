@@ -21,5 +21,6 @@
   "setting.update.intervalHours": "Số giờ giữa các lần kiểm tra (kiểm tra khi khởi động rồi định kỳ).",
   "cmd.enableAutoUpdate": "AgentDeck: Bật tự cập nhật",
   "cmd.disableAutoUpdate": "AgentDeck: Tắt tự cập nhật",
-  "cmd.setLanguage": "AgentDeck: Language / Ngôn ngữ"
+  "cmd.setLanguage": "AgentDeck: Language / Ngôn ngữ",
+  "cmd.checkUpdateNow": "AgentDeck: Kiểm tra cập nhật ngay"
 }

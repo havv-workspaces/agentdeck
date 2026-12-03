@@ -62,6 +62,10 @@
         "title": "%cmd.setLanguage%"
       },
       {
+        "command": "agentdeck.checkUpdateNow",
+        "title": "%cmd.checkUpdateNow%"
+      },
+      {
         "command": "agentdeck.refresh",
         "title": "%cmd.refresh%"
       }

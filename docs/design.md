@@ -130,6 +130,14 @@ Mã: `src/extension/updater/core.ts` (thuần, không import vscode, I/O truyề
 
 Mỗi phiên có dữ liệu usage luôn hiện thanh % ngữ cảnh + dòng khuyến nghị (kể cả mức ổn "Context OK"); phiên chưa có usage hiện "Chưa có dữ liệu ngữ cảnh". `agentdeck.contextWindows` khớp khi tên model CHỨA khoá (khoá dài nhất thắng), vd `{"default":1000000,"haiku":200000}` (mặc định 1.000.000; model 200K cần đặt riêng); không khớp khoá nào thì dùng `default` và UI ghi chú cửa sổ giả định chưa xác nhận. Nút `VI | EN` ở header webview ghi `agentdeck.language` (Global); lệnh `AgentDeck: Language / Ngôn ngữ` mở QuickPick vi/en/auto.
 
+## 12d. Trang Cài đặt (webview)
+
+Nút ⚙ ở header chuyển sang trang Settings (state cục bộ của webview). Mọi thao tác là message có kiểu cố định (`setSetting`, `hoLoad`, `hoSave`, `hoPickDir`, `copyInstall`, `checkUpdate`, `setToken`); `settingsService.ts` (không import vscode, effect truyền vào) kiểm tra từng trường, kiểu lạ bị bỏ qua. `setSetting` chỉ nhận 4 khoá: `language`, `update.mode`, `contextWindows` (phải có `default`, số nguyên 1000..1e9), `contextThresholds` (0<compact<warn<=100), ghi Global. Token không đi qua webview (`setToken` mở input box của VS Code); không log giá trị cấu hình.
+
+Session handoff: `handoff/config.ts` ghi `session-handoff.json` của plugin (luật phản chiếu `scripts/lib/config.ts` của repo session-handoff, commit 820f2e5: enum mode/gitnexusIndex/language, remindAt/autoAt trong (0,100] và remindAt < autoAt NGHIÊM NGẶT, maxChain nguyên 1..20, contextWindow số >= 1000 hoặc bảng, handoffDir tương đối không `..`, bool). Khác plugin: plugin lùi về mặc định khi khoá sai, còn agentdeck TỪ CHỐI lưu và báo lỗi theo trường. Chỉ 3 đích ghi: `<claude home>/session-handoff.json`, `<workspace>/.claude/session-handoff.json`, `<repo đã biết>/.claude/session-handoff.json` (đường dẫn submodule phải bằng đúng một mục của danh sách repo; không dùng chuỗi từ webview để dựng đường dẫn). File hỏng (không phải JSON object) thì từ chối ghi đè. Fixture: `test/fixtures/handoff/owner-example.json` (nguồn trong `SOURCE.txt`); schema `schema/session-handoff.config.schema.json` chưa có ở commit đó, thêm khi plugin phát hành.
+
+Trạng thái plugin: chỉ đọc khoá `session-handoff@*` và `version` trong `installed_plugins.json`.
+
 ## 13. Cần user xác nhận
 
 1. Whitelist `sessions/*.json` và `subagents/*.meta.json` (mục 4).

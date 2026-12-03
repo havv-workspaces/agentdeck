@@ -21,5 +21,6 @@
   "setting.update.intervalHours": "Hours between update checks (checked at startup and then periodically).",
   "cmd.enableAutoUpdate": "AgentDeck: Enable Auto-update",
   "cmd.disableAutoUpdate": "AgentDeck: Disable Auto-update",
-  "cmd.setLanguage": "AgentDeck: Language / Ngôn ngữ"
+  "cmd.setLanguage": "AgentDeck: Language / Ngôn ngữ",
+  "cmd.checkUpdateNow": "AgentDeck: Check for Updates Now"
 }

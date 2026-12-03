@@ -193,6 +193,20 @@ export class Updater implements vscode.Disposable {
     void vscode.window.showInformationMessage(this.tr(key, { version: this.status.version ?? "" }));
   }
 
+  /** "Check now" from the Settings page. Mode off: no network, just tell the user. */
+  async checkNow(): Promise<void> {
+    if (normalizeMode(this.cfg().get("mode")) === "off") {
+      void vscode.window.showInformationMessage(this.tr("ext.update.off"));
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    await this.tick();
+    const s = this.status;
+    const key: StringKey | null =
+      s.state === "no-token" ? "ext.auto.noToken" : s.state === "error" ? "ext.update.checkFailed" : s.state === "up-to-date" ? "ext.update.upToDate" : null;
+    if (key) void vscode.window.showInformationMessage(this.tr(key));
+  }
+
   /** Command "Disable Auto-update": mode=off (Global); stops any pending check. */
   async disableAuto(): Promise<void> {
     await this.cfg().update("mode", "off", vscode.ConfigurationTarget.Global);
