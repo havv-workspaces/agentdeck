@@ -50,6 +50,7 @@ describe("handoff config validation (mirrors the plugin rules)", () => {
     expect(bad("autoAt", 101)).toEqual(["pct"]);
     expect(bad("remindAt", Number.NaN)).toEqual(["pct"]);
     expect(bad("continue", "yes")).toEqual(["bool"]);
+    expect(bad("continueMode", "window")).toEqual(["enum"]);
     expect(bad("maxChain", 0)).toEqual(["maxChain"]);
     expect(bad("maxChain", 21)).toEqual(["maxChain"]);
     expect(bad("maxChain", 2.5)).toEqual(["maxChain"]);
@@ -95,6 +96,17 @@ describe("saveScope: three scopes, atomic, keeps unknown keys", () => {
     const r = await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS, mode: "remind", remindAt: 70, maxChain: 5 }, e);
     expect(r.ok).toBe(true);
     expect(JSON.parse(await readFile(f, "utf8"))).toEqual({ futureKey: { a: 1 }, mode: "remind", remindAt: 70, maxChain: 5 });
+  });
+
+  it("continueMode is written only when it differs from the default, other keys kept", async () => {
+    const e = await env();
+    const f = join(e.home, "session-handoff.json");
+    await writeFile(f, JSON.stringify({ futureKey: 1 }));
+    expect((await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS, continueMode: "headless" }, e)).ok).toBe(true);
+    expect(JSON.parse(await readFile(f, "utf8"))).toEqual({ futureKey: 1 });
+    expect((await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS, continue: true, continueMode: "terminal" }, e)).ok).toBe(true);
+    expect(JSON.parse(await readFile(f, "utf8"))).toEqual({ futureKey: 1, continue: true, continueMode: "terminal" });
+    expect(HANDOFF_DEFAULTS.continueMode).toBe("headless");
   });
 
   it("rejects invalid values and remind >= auto, leaving the file untouched", async () => {

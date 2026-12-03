@@ -133,6 +133,8 @@ export interface HandoffValues {
   contextWindow: number | Record<string, number>;
   maxChain: number;
   continue: boolean;
+  /** how continue:true opens the next session (plugin 0.1.2+) */
+  continueMode: "headless" | "terminal";
   handoffDir: string;
   perSubmodule: boolean;
   gitnexusIndex: "off" | "auto";

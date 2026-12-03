@@ -30,6 +30,7 @@ export interface HandoffForm {
   autoAt: string;
   maxChain: string;
   continue: boolean;
+  continueMode: HandoffValues["continueMode"];
   handoffDir: string;
   perSubmodule: boolean;
   gitnexusIndex: HandoffValues["gitnexusIndex"];
@@ -47,6 +48,7 @@ export function formFromValues(v: HandoffValues): HandoffForm {
     autoAt: String(v.autoAt),
     maxChain: String(v.maxChain),
     continue: v.continue,
+    continueMode: v.continueMode,
     handoffDir: v.handoffDir,
     perSubmodule: v.perSubmodule,
     gitnexusIndex: v.gitnexusIndex,
@@ -67,6 +69,7 @@ export function payloadFromForm(f: HandoffForm): Record<string, unknown> {
     contextWindow: cw,
     maxChain: Number(f.maxChain),
     continue: f.continue,
+    continueMode: f.continueMode,
     handoffDir: f.handoffDir,
     perSubmodule: f.perSubmodule,
     gitnexusIndex: f.gitnexusIndex,

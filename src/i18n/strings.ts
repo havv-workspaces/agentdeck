@@ -130,7 +130,7 @@ const en = {
   "ho.autoAt": "Auto at (%)",
   "ho.maxChain": "Max chain",
   "ho.continue": "Continue in a new session",
-  "ho.continue.warn": "Starts a new headless session in the background: it uses your Claude usage quota.",
+  "ho.continue.warn": "Starts a new Claude session automatically: it uses your Claude usage quota.",
   "ho.perSubmodule": "Per submodule",
   "ho.gitnexusIndex": "GitNexus index",
   "ho.gitnexusIndex.off": "Off",
@@ -186,7 +186,7 @@ const en = {
   "ho.remindAt.desc": "Context % that triggers the reminder (for example 70). Must be lower than Auto at.",
   "ho.autoAt.desc": "Context % that triggers the handoff in Auto mode (for example 85).",
   "ho.maxChain.desc": "Most sessions in one continuation chain, the first included (1 to 20).",
-  "ho.continue.desc": "After the handoff, start the next session in the background.",
+  "ho.continue.desc": "After the handoff, automatically start the next session.",
   "ho.perSubmodule.desc": "Inside a submodule, write handoffs to <submodule>/<folder>. Relative folders only.",
   "ho.gitnexusIndex.desc": "Run gitnexus analyze after a handoff when GitNexus is detected.",
   "ho.language.desc": "Language of the handoff text. Auto follows the language of the session.",
@@ -195,6 +195,10 @@ const en = {
   "ho.dir.pickHint": "Inside the repo it is saved as a relative path, outside as an absolute path.",
   "ho.dir.customPath": "Custom folder",
   "ho.file.label": "Writes to",
+  "ho.continueMode": "How the next session opens",
+  "ho.continueMode.headless": "Run in background",
+  "ho.continueMode.terminal": "Open a terminal window",
+  "ho.continueMode.desc": "Background: no interaction, the result goes to a log file next to the handoff. Terminal window: opens an interactive terminal so you can carry on (needs a terminal available). Only used when Continue in a new session is on.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -323,7 +327,7 @@ const vi: Record<StringKey, string> = {
   "ho.autoAt": "Tự động ở (%)",
   "ho.maxChain": "Số phiên nối tối đa",
   "ho.continue": "Tiếp tục ở phiên mới",
-  "ho.continue.warn": "Chạy ngầm một phiên mới không giao diện: sẽ tốn lượt dùng Claude của bạn.",
+  "ho.continue.warn": "Tự mở một phiên Claude mới: sẽ tốn lượt dùng Claude của bạn.",
   "ho.perSubmodule": "Theo từng submodule",
   "ho.gitnexusIndex": "Lập chỉ mục GitNexus",
   "ho.gitnexusIndex.off": "Tắt",
@@ -379,7 +383,7 @@ const vi: Record<StringKey, string> = {
   "ho.remindAt.desc": "% ngữ cảnh kích hoạt lời nhắc (ví dụ 70). Phải nhỏ hơn mức Tự động.",
   "ho.autoAt.desc": "% ngữ cảnh kích hoạt handoff ở chế độ Tự động (ví dụ 85).",
   "ho.maxChain.desc": "Số phiên tối đa trong một chuỗi nối tiếp, tính cả phiên đầu (1 đến 20).",
-  "ho.continue.desc": "Sau handoff, tự mở phiên kế tiếp chạy ngầm.",
+  "ho.continue.desc": "Sau handoff, tự mở phiên kế tiếp.",
   "ho.perSubmodule.desc": "Trong submodule, ghi handoff vào <submodule>/<thư mục>. Chỉ áp dụng thư mục tương đối.",
   "ho.gitnexusIndex.desc": "Chạy gitnexus analyze sau handoff khi phát hiện GitNexus.",
   "ho.language.desc": "Ngôn ngữ nội dung handoff. Tự động theo ngôn ngữ của phiên.",
@@ -388,6 +392,10 @@ const vi: Record<StringKey, string> = {
   "ho.dir.pickHint": "Trong repo thì lưu dạng tương đối, ngoài repo thì lưu dạng tuyệt đối.",
   "ho.dir.customPath": "Thư mục tuỳ chọn",
   "ho.file.label": "Sẽ ghi vào",
+  "ho.continueMode": "Cách mở phiên kế tiếp",
+  "ho.continueMode.headless": "Chạy ngầm",
+  "ho.continueMode.terminal": "Mở cửa sổ terminal",
+  "ho.continueMode.desc": "Chạy ngầm: không tương tác, kết quả ghi vào file log cạnh handoff. Cửa sổ terminal: mở terminal tương tác để bạn tiếp tục (cần có terminal khả dụng). Chỉ có tác dụng khi bật Tiếp tục ở phiên mới.",
 };
 
 export const DICTIONARIES: Record<Lang, Record<StringKey, string>> = { en, vi };

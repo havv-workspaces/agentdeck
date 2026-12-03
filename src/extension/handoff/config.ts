@@ -18,6 +18,7 @@ export const HANDOFF_DEFAULTS: HandoffValues = {
   contextWindow: 1000000,
   maxChain: 3,
   continue: false,
+  continueMode: "headless",
   handoffDir: GLOBAL_DEFAULT_DIR,
   perSubmodule: false,
   gitnexusIndex: "off",
@@ -42,6 +43,8 @@ function checkKey(k: keyof HandoffValues, v: unknown): { ok: true; value: unknow
   switch (k) {
     case "mode":
       return okEnum(v, ["off", "remind", "auto"]) ? { ok: true, value: v } : { ok: false, code: "enum" };
+    case "continueMode":
+      return okEnum(v, ["headless", "terminal"]) ? { ok: true, value: v } : { ok: false, code: "enum" };
     case "gitnexusIndex":
       return okEnum(v, ["off", "auto"]) ? { ok: true, value: v } : { ok: false, code: "enum" };
     case "language":

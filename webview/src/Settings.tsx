@@ -425,6 +425,16 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
               {form.continue && <span className="warn-text">{t("ho.continue.warn")}</span>}
             </span>
           </label>
+          <Field label={t("ho.continueMode")} desc={t("ho.continueMode.desc")} error={errOf("continueMode")}>
+            <div className={form.continue ? "" : "dim"}>
+              <Seg
+                label={t("ho.continueMode")}
+                value={form.continueMode}
+                options={(["headless", "terminal"] as const).map((v) => ({ v, label: t(`ho.continueMode.${v}`) }))}
+                onPick={(continueMode) => up({ continueMode })}
+              />
+            </div>
+          </Field>
           <label className="check">
             <input type="checkbox" checked={form.perSubmodule} onChange={(e) => up({ perSubmodule: e.target.checked })} />
             <span>

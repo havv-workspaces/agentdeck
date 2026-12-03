@@ -1,4 +1,5 @@
 owner-example.json: verbatim example from the session-handoff README ("Vi du cua chu repo"), repo session-handoff commit 820f2e5.
-session-handoff.config.schema.json: verbatim copy of schema/session-handoff.config.schema.json from repo session-handoff, commit 6492b4f
-(docs: config schema and contract, bump to 0.1.1). Validation rules mirror scripts/lib/config.ts at that commit.
+session-handoff.config.schema.json: verbatim copy of schema/session-handoff.config.schema.json from repo session-handoff, commit fb6a444
+(feat: headless session log, interactive terminal launcher (continueMode), 0.1.2; earlier version: 6492b4f). Validation rules mirror
+scripts/lib/config.ts at that commit.
 The contract (cases) is cross-checked in test/schema.test.ts with ajv (devDependency only).

@@ -9,7 +9,7 @@ const schema = JSON.parse(readFileSync(join(__dirname, "fixtures", "handoff", "s
 const Ctor = ((Ajv2020 as unknown as { default?: typeof Ajv2020 }).default ?? Ajv2020) as typeof Ajv2020;
 const validate = new Ctor({ strict: false }).compile(schema);
 
-// [key, value, valid] (same vectors as the plugin's own schema test, commit 6492b4f)
+// [key, value, valid] (same vectors as the plugin's own schema test, commit fb6a444)
 const CASES: [string, unknown, boolean][] = [
   ["mode", "off", true], ["mode", "remind", true], ["mode", "auto", true], ["mode", "bogus", false], ["mode", 1, false],
   ["remindAt", 50, true], ["remindAt", 100, true], ["remindAt", 0.5, true], ["remindAt", 0, false], ["remindAt", 101, false], ["remindAt", "70", false], ["remindAt", -1, false],
@@ -20,6 +20,7 @@ const CASES: [string, unknown, boolean][] = [
   ["continue", true, true], ["continue", false, true], ["continue", "yes", false], ["continue", 1, false],
   ["handoffDir", "docs/handoff", true], ["handoffDir", "~/.claude/session-handoff", true], ["handoffDir", "~", true], ["handoffDir", "C:\\data\\handoff\\x", true], ["handoffDir", "/opt/data/handoff", true],
   ["handoffDir", "", false], ["handoffDir", "   ", false], ["handoffDir", "../evil", false], ["handoffDir", "a/../b", false], ["handoffDir", "a\\..\\b", false], ["handoffDir", "~/..", false], ["handoffDir", 5, false], ["handoffDir", "a..b/c", true],
+  ["continueMode", "headless", true], ["continueMode", "terminal", true], ["continueMode", "window", false], ["continueMode", true, false], ["continueMode", "", false],
   ["perSubmodule", true, true], ["perSubmodule", false, true], ["perSubmodule", "true", false],
   ["gitnexusIndex", "off", true], ["gitnexusIndex", "auto", true], ["gitnexusIndex", "on", false],
   ["language", "auto", true], ["language", "vi", true], ["language", "en", true], ["language", "fr", false],
