@@ -4,14 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import {
   HANDOFF_DEFAULTS,
   type ScopeEnv,
-  normalizeHandoffDir,
   readPluginStatus,
   readScopeFile,
+  dirFromPicked,
   relativeUnder,
   resolveScopeFile,
   saveScope,
   validateIncoming,
 } from "../src/extension/handoff/config";
+import { normalizeHandoffDir } from "../src/shared/handoffDir";
 import { type SettingsDeps, handleSettingsMessage, parseScope, validateSetting } from "../src/extension/settingsService";
 import type { HandoffScope, HostToWebview } from "../src/shared/protocol";
 import { rowsToRecord, formFromValues, payloadFromForm } from "../webview/src/settingsModel";
@@ -133,6 +134,23 @@ describe("saveScope: three scopes, atomic, keeps unknown keys", () => {
 });
 
 describe("helpers", () => {
+  it("dirFromPicked: relative inside the repo, absolute outside, system dirs rejected", () => {
+    const base = join("/", "r", "repo");
+    expect(dirFromPicked(base, join(base, "docs", "handoff"))).toBe("docs/handoff");
+    expect(dirFromPicked(base, join("/", "opt", "data", "h"))).toMatch(/opt\/data\/h$/);
+    expect(dirFromPicked(undefined, join("/", "opt", "data", "h"))).toMatch(/opt\/data\/h$/);
+    expect(dirFromPicked(base, "/etc/x")).toBeNull();
+    expect(dirFromPicked(base, "/")).toBeNull();
+  });
+
+  it("handoffDir accepts ~, absolute and relative; defaults to the global folder", () => {
+    expect(HANDOFF_DEFAULTS.handoffDir).toBe("~/.claude/session-handoff");
+    expect(normalizeHandoffDir("~/x/y")).toBe("~/x/y");
+    expect(normalizeHandoffDir("~")).toBe("~");
+    expect(normalizeHandoffDir("/etc/x")).toBeNull();
+    expect(normalizeHandoffDir("~/../x")).toBeNull();
+  });
+
   it("relativeUnder keeps only folders inside base", () => {
     const base = join("/", "r", "repo");
     expect(relativeUnder(base, join(base, "docs", "handoff"))).toBe("docs/handoff");
@@ -233,6 +251,11 @@ describe("message handler accepts only valid kinds and fields", () => {
     await h({ type: "hoPickDir", scope: { kind: "submodule", path: e.sub } });
     expect(out[0]).toEqual({ type: "handoffDirPicked", dir: "docs/handoff" });
     deps.pickFolder.mockResolvedValue(join(e.root, "outside"));
+    out.length = 0;
+    await h({ type: "hoPickDir", scope: { kind: "submodule", path: e.sub } });
+    // outside the repo: an absolute (global) folder is allowed
+    expect(out[0]).toEqual({ type: "handoffDirPicked", dir: join(e.root, "outside").replace(/\\/g, "/") });
+    deps.pickFolder.mockResolvedValue(process.platform === "win32" ? "C:\\Windows\\System32" : "/etc/x");
     out.length = 0;
     await h({ type: "hoPickDir", scope: { kind: "submodule", path: e.sub } });
     expect(out[0]).toEqual({ type: "handoffDirPicked", dir: null });

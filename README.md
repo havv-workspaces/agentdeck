@@ -47,17 +47,17 @@ Mở bằng nút bánh răng (⚙) ở header của panel/sidebar (có nút Quay
 
 - **Chung**: ngôn ngữ (Tự động/VI/EN), cập nhật (Tắt/Thông báo/Tự cài), nút Đặt GitHub token (hộp nhập mật khẩu của VS Code, token không đi qua webview), Kiểm tra ngay.
 - **Ngữ cảnh**: bảng `agentdeck.contextWindows` (mặc định + từng model: thêm/xoá/sửa) và ngưỡng khuyến nghị compact/clear (`agentdeck.contextThresholds`, mặc định 70/85). Ghi vào VS Code settings, phạm vi Global.
-- **Session handoff**: chỉnh file cấu hình CỦA PLUGIN `session-handoff` (không phải VS Code settings): mode, remindAt, autoAt, maxChain, continue (kèm cảnh báo tốn lượt dùng), perSubmodule, gitnexusIndex, contextWindow (một số hoặc bảng), language, handoffDir (chọn nhanh `.claude/handoff`, `docs/handoff` theo submodule, hoặc chọn thư mục bằng hộp thoại). Ô "Ghi vào": Người dùng = `~/.claude/session-handoff.json` (hoặc `$CLAUDE_CONFIG_DIR/session-handoff.json`), Workspace = `<thư mục workspace đầu tiên>/.claude/session-handoff.json`, hoặc một submodule trong danh sách repo đã biết = `<submodule>/.claude/session-handoff.json`. Đường dẫn file sẽ ghi hiện ngay trên trang. Lưu = kiểm tra theo đúng luật của plugin, giữ nguyên các khoá lạ, ghi atomic (file tạm + đổi tên), không ghi đâu ngoài ba loại đường dẫn trên. Chỉ ghi các khoá đã có trong file hoặc khác mặc định, để file workspace không đè mặc định lên file người dùng.
+- **Session handoff**: chỉnh file cấu hình CỦA PLUGIN `session-handoff` (không phải VS Code settings): mode, remindAt, autoAt, maxChain, continue (kèm cảnh báo tốn lượt dùng), perSubmodule, gitnexusIndex, contextWindow (một số hoặc bảng), language, handoffDir (chọn nhanh: Toàn cục `~/.claude/session-handoff` (mặc định của plugin), Trong project `.claude/handoff`, Theo submodule `docs/handoff`, hoặc Chọn thư mục bằng hộp thoại, có thể nằm ngoài repo). Ô "Ghi vào": Người dùng = `~/.claude/session-handoff.json` (hoặc `$CLAUDE_CONFIG_DIR/session-handoff.json`), Workspace = `<thư mục workspace đầu tiên>/.claude/session-handoff.json`, hoặc một submodule trong danh sách repo đã biết = `<submodule>/.claude/session-handoff.json`. Đường dẫn file sẽ ghi hiện ngay trên trang. Lưu = kiểm tra theo đúng luật của plugin, giữ nguyên các khoá lạ, ghi atomic (file tạm + đổi tên), không ghi đâu ngoài ba loại đường dẫn trên. Chỉ ghi các khoá đã có trong file hoặc khác mặc định, để file workspace không đè mặc định lên file người dùng.
 - **Plugin**: đọc `~/.claude/plugins/installed_plugins.json` chỉ để biết khoá `session-handoff@...` có không và version. Chưa cài thì hiện lệnh cài kèm nút Sao chép.
 
-Lưu ý: `handoffDir` của plugin chỉ nhận đường dẫn tương đối (không tuyệt đối, không `..`) nên không có lựa chọn thư mục toàn cục ngoài repo.
+Lưu ý về `handoffDir` (luật của plugin session-handoff từ 0.1.1): nhận `~`/`~/...`, đường dẫn tuyệt đối hoặc tương đối; không có đoạn `..`; đường dẫn tuyệt đối không được là thư mục hệ thống hay cấp cao nhất (`C:\Windows`, `Program Files`, gốc ổ đĩa, `/etc`, `/usr`, `/home`). Dạng toàn cục (`~` hoặc tuyệt đối): `perSubmodule` bị bỏ qua và handoff nằm ở `<thư mục>/<tên-project>/` (trang Cài đặt có ghi chú này). Nếu file chưa có khoá `handoffDir`, trang hiện lựa chọn Toàn cục và không ghi khoá này khi giá trị bằng mặc định. Khác plugin: plugin im lặng dùng mặc định khi giá trị sai, còn trang Cài đặt từ chối lưu và báo lỗi theo từng trường.
 
 ## Phát triển
 
 ```
 pnpm install --ignore-workspace   # repo nằm trong node/apps nhưng giữ lockfile riêng
 pnpm typecheck && pnpm test
-pnpm package                      # ra agentdeck-0.1.0.vsix
+pnpm package                      # ra agentdeck-<version trong package.json>.vsix
 ```
 
 ## Cài đặt
@@ -74,8 +74,8 @@ code --install-extension agentdeck-x.y.z.vsix
 
 | Hệ điều hành | Lệnh |
 |---|---|
-| Windows (PowerShell) | `corepack pnpm install --ignore-workspace; corepack pnpm package; code --install-extension .\agentdeck-0.1.0.vsix` |
-| macOS / Linux | `corepack pnpm install --ignore-workspace && corepack pnpm package && code --install-extension ./agentdeck-0.1.0.vsix` |
+| Windows (PowerShell) | `corepack pnpm install --ignore-workspace; corepack pnpm package; code --install-extension (Get-ChildItem agentdeck-*.vsix).FullName` |
+| macOS / Linux | `corepack pnpm install --ignore-workspace && corepack pnpm package && code --install-extension ./agentdeck-*.vsix` |
 
 Chạy trong thư mục `agentdeck` (file `.vsix` được tạo ở đây). `corepack` đi kèm Node nên không cần cài `pnpm`; muốn gõ `pnpm` trực tiếp thì `npm i -g pnpm`.
 

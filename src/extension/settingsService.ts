@@ -4,7 +4,7 @@ import {
   INSTALL_COMMANDS,
   readPluginStatus,
   readScopeFile,
-  relativeUnder,
+  dirFromPicked,
   resolveScopeFile,
   saveScope,
 } from "./handoff/config";
@@ -112,13 +112,12 @@ export async function handleSettingsMessage(raw: unknown, deps: SettingsDeps, re
     case "hoPickDir": {
       const scope = parseScope(raw.scope);
       const target = scope ? resolveScopeFile(scope, deps) : null;
-      const base = target?.ok ? target.base : undefined;
-      if (!base) {
+      if (!target?.ok) {
         reply({ type: "handoffDirPicked", dir: null });
         return true;
       }
-      const picked = await deps.pickFolder(base);
-      reply({ type: "handoffDirPicked", dir: picked ? relativeUnder(base, picked) : null });
+      const picked = await deps.pickFolder(target.base);
+      reply({ type: "handoffDirPicked", dir: picked ? dirFromPicked(target.base, picked) : null });
       return true;
     }
     case "copyInstall":

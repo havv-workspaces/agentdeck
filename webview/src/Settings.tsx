@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { StringKey } from "../../src/i18n/strings";
+import { GLOBAL_DEFAULT_DIR, isGlobalDir } from "../../src/shared/handoffDir";
 import type { HandoffScope, HandoffState, HostToWebview, Snapshot, WebviewToHost } from "../../src/shared/protocol";
 import { type HandoffForm, type WindowRow, formFromValues, payloadFromForm, recordToRows, rowsToRecord } from "./settingsModel";
 
@@ -268,12 +269,14 @@ function Handoff({ t, post }: Pick<Props, "t" | "post">) {
           <div>
             {t("ho.handoffDir")}
             <div className="row">
+              <button onClick={() => up({ handoffDir: GLOBAL_DEFAULT_DIR })}>{t("ho.dir.global")}</button>
               <button onClick={() => up({ handoffDir: ".claude/handoff" })}>{t("ho.dir.project")}</button>
               <button onClick={() => up({ handoffDir: "docs/handoff", perSubmodule: true })}>{t("ho.dir.submodule")}</button>
               <button onClick={() => post({ type: "hoPickDir", scope })}>{t("ho.dir.pick")}</button>
             </div>
             <input type="text" value={form.handoffDir} onChange={(e) => up({ handoffDir: e.target.value })} />
             {dirFail && <p className="banner warn">{t("ho.dir.pickFail")}</p>}
+            {isGlobalDir(form.handoffDir.trim().replace(/\\/g, "/")) && <p className="small muted">{t("ho.dir.globalNote")}</p>}
           </div>
           <button
             disabled={!cwOk || state?.broken}

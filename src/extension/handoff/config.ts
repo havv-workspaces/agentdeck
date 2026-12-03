@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { HandoffScope, HandoffValues, PluginStatus } from "../../shared/protocol";
 import { normPath } from "../assign";
+import { GLOBAL_DEFAULT_DIR, normalizeHandoffDir } from "../../shared/handoffDir";
 
 // Reader/writer for the session-handoff plugin's config file (session-handoff.json).
 // Rules mirror the plugin's scripts/lib/config.ts (repo session-handoff, commit 820f2e5): the plugin
@@ -17,7 +18,7 @@ export const HANDOFF_DEFAULTS: HandoffValues = {
   contextWindow: 1000000,
   maxChain: 3,
   continue: false,
-  handoffDir: ".claude/handoff",
+  handoffDir: GLOBAL_DEFAULT_DIR,
   perSubmodule: false,
   gitnexusIndex: "off",
   language: "auto",
@@ -35,15 +36,6 @@ export interface FieldError {
 
 const okWin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 1000 && n <= 1e9;
 const okEnum = (v: unknown, allowed: readonly string[]): boolean => typeof v === "string" && allowed.includes(v);
-
-/** Normalizes a handoffDir like the plugin; null when invalid (absolute, drive letter, "..", empty). */
-export function normalizeHandoffDir(v: unknown): string | null {
-  if (typeof v !== "string" || !v.trim()) return null;
-  if (isAbsolute(v) || /^[a-zA-Z]:/.test(v) || v.startsWith("/") || v.startsWith("\\")) return null;
-  if (v.split(/[\\/]/).includes("..")) return null;
-  const n = v.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
-  return n && n !== "." ? n : null;
-}
 
 /** Validates ONE key; returns the normalized value or an error code. */
 function checkKey(k: keyof HandoffValues, v: unknown): { ok: true; value: unknown } | { ok: false; code: ErrorCode } {
@@ -195,6 +187,19 @@ export async function saveScope(scope: HandoffScope, incoming: unknown, env: Sco
     return { ok: false, errors: [{ field: "file", code: "write" }] };
   }
   return { ok: true, file: target.file };
+}
+
+/**
+ * Folder chosen in a dialog -> handoffDir value validated by the plugin's rules: relative to `base` (the repo)
+ * when inside it, otherwise an absolute path (global folder). null when the plugin would reject it
+ * (".." segments, system or top-level directories).
+ */
+export function dirFromPicked(base: string | undefined, picked: string): string | null {
+  if (base) {
+    const rel = relativeUnder(base, picked);
+    if (rel) return rel;
+  }
+  return normalizeHandoffDir(picked);
 }
 
 /** Folder chosen in a dialog -> posix path relative to `base`; null when outside base, equal to it, or invalid. */
