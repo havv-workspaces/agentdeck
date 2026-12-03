@@ -2,9 +2,11 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import { type Lang, type StringKey, t } from "../../i18n/strings";
+import { describeUpdateError } from "../../i18n/updateError";
 import type { UpdateStatus } from "../../shared/protocol";
 import {
   type Candidate,
+  UpdateError,
   type Fetch,
   DEFAULT_REPO,
   applyUpdate,
@@ -106,7 +108,10 @@ export class Updater implements vscode.Disposable {
       if (r.kind === "error") {
         this.failures++;
         retryAfter = r.retryAfterMs;
-        return this.set({ state: "error" });
+        return this.set({
+          state: "error",
+          error: { repo, ...(r.status !== undefined ? { status: r.status } : {}), ...(r.retryAfterMs ? { retryMin: Math.max(1, Math.ceil(r.retryAfterMs / 60000)) } : {}) },
+        });
       }
       this.failures = 0;
       const c = r.candidate;
@@ -155,7 +160,8 @@ export class Updater implements vscode.Disposable {
     } catch (e) {
       this.failures++;
       this.set({ state: "error" });
-      void vscode.window.showWarningMessage(this.tr("ext.update.failed", { reason: e instanceof Error ? e.message : "unknown" }));
+      const reason = e instanceof UpdateError && e.status !== undefined ? describeUpdateError(this.lang(), { status: e.status, repo }) : e instanceof Error ? e.message : "unknown";
+      void vscode.window.showWarningMessage(this.tr("ext.update.failed", { reason }));
       return;
     }
     this.installed = c.version;
@@ -202,8 +208,11 @@ export class Updater implements vscode.Disposable {
     if (this.timer) clearTimeout(this.timer);
     await this.tick();
     const s = this.status;
-    const key: StringKey | null =
-      s.state === "no-token" ? "ext.auto.noToken" : s.state === "error" ? "ext.update.checkFailed" : s.state === "up-to-date" ? "ext.update.upToDate" : null;
+    if (s.state === "error") {
+      void vscode.window.showWarningMessage(describeUpdateError(this.lang(), s.error ?? { repo: "" }));
+      return;
+    }
+    const key: StringKey | null = s.state === "no-token" ? "ext.auto.noToken" : s.state === "up-to-date" ? "ext.update.upToDate" : null;
     if (key) void vscode.window.showInformationMessage(this.tr(key));
   }
 

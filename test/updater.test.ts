@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
+import { describeUpdateError } from "../src/i18n/updateError";
 import {
   type Fetch,
   type FetchResponse,
@@ -284,5 +285,46 @@ describe("enableAutoUpdate (button / command flow)", () => {
     }
     expect(outcomes).toEqual(["available", "error", "no-token", "up-to-date"]);
     expect(JSON.stringify(outcomes)).not.toContain(TOKEN);
+  });
+});
+
+describe("update error messages", () => {
+  const SECRET = "ghp_SECRET_TOKEN_123";
+  const withStatus = async (status: number, headers: Record<string, string> = {}) =>
+    checkForUpdate({ fetch: async () => res(status, { message: SECRET }, headers), repo, token: SECRET, current: "0.1.0" });
+
+  it("HTTP status travels with the error result", async () => {
+    for (const s of [404, 401, 403, 500]) {
+      const r = await withStatus(s);
+      expect(r.kind === "error" && r.status).toBe(s);
+      expect(JSON.stringify(r)).not.toContain(SECRET);
+    }
+  });
+
+  it("maps 404/401/403/network/other to guidance in both languages, without secrets", async () => {
+    const e404 = describeUpdateError("en", { status: 404, repo });
+    expect(e404).toContain(`repo ${repo} (HTTP 404)`);
+    expect(e404).toMatch(/Resource owner/);
+    expect(e404).toMatch(/Contents: Read-only/);
+    const v404 = describeUpdateError("vi", { status: 404, repo });
+    expect(v404).toContain(`repo ${repo} (HTTP 404)`);
+    expect(v404).toMatch(/Resource owner/);
+    expect(v404).toMatch(/tổ chức/);
+    expect(describeUpdateError("en", { status: 401, repo })).toMatch(/401.*wrong or expired/);
+    expect(describeUpdateError("vi", { status: 401, repo })).toMatch(/401.*sai hoặc hết hạn/);
+    expect(describeUpdateError("en", { status: 403, repo })).toMatch(/403.*rate limit.*organization policy/);
+    expect(describeUpdateError("en", { status: 403, repo, retryMin: 12 })).toContain("12 min");
+    expect(describeUpdateError("vi", { status: 403, repo, retryMin: 12 })).toContain("12 phút");
+    expect(describeUpdateError("en", { repo })).toMatch(/Network error/);
+    expect(describeUpdateError("vi", { status: 500, repo })).toContain("HTTP 500");
+    for (const lang of ["vi", "en"] as const)
+      for (const status of [undefined, 404, 401, 403, 500]) expect(describeUpdateError(lang, { status, repo })).not.toMatch(/ghp_|Bearer/);
+  });
+
+  it("rate limit hint reaches the message", async () => {
+    const r = await withStatus(403, { "retry-after": "600" });
+    const min = r.kind === "error" && r.retryAfterMs ? Math.ceil(r.retryAfterMs / 60000) : 0;
+    expect(min).toBe(10);
+    expect(describeUpdateError("en", { status: 403, repo, retryMin: min })).toContain("10 min");
   });
 });

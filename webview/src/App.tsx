@@ -12,7 +12,8 @@ import type {
   WebviewToHost,
 } from "../../src/shared/protocol";
 import { type Lang, type StringKey, sessionLabel, t as tr } from "../../src/i18n/strings";
-import { SettingsPage } from "./Settings";
+import { describeUpdateError } from "../../src/i18n/updateError";
+import { GearIcon, SettingsPage } from "./Settings";
 import { adviceFor, fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "./format";
 
 declare function acquireVsCodeApi(): { postMessage(m: WebviewToHost): void };
@@ -50,24 +51,28 @@ export function App() {
   if (page === "settings") return <SettingsPage snap={snap} t={t} post={post} onBack={() => setPage("main")} />;
   return (
     <main>
-      <header className="row between">
+      <header className="page-head">
         <h1>AgentDeck</h1>
-        <span className="row">
-          <span className="lang" role="group" aria-label={t("app.language")}>
+        <span className="head-actions">
+          <span className="seg" role="radiogroup" aria-label={t("app.language")}>
             {(["vi", "en"] as const).map((l) => (
               <button
                 key={l}
-                className={l === lang ? "active" : ""}
-                aria-pressed={l === lang}
+                type="button"
+                role="radio"
+                aria-checked={l === lang}
+                className={l === lang ? "on" : ""}
                 onClick={() => l !== lang && vscode.postMessage({ type: "setLanguage", value: l })}
               >
                 {l.toUpperCase()}
               </button>
             ))}
           </span>
-          <button onClick={() => vscode.postMessage({ type: "refresh" })}>{t("app.refresh")}</button>
-          <button title={t("settings.open")} aria-label={t("settings.open")} onClick={() => setPage("settings")}>
-            {"\u2699"}
+          <button type="button" className="btn-2 sm" onClick={() => vscode.postMessage({ type: "refresh" })}>
+            {t("app.refresh")}
+          </button>
+          <button type="button" className="icon-btn" title={t("settings.open")} aria-label={t("settings.open")} onClick={() => setPage("settings")}>
+            <GearIcon />
           </button>
         </span>
       </header>
@@ -77,13 +82,13 @@ export function App() {
       <Agents rows={snap.agents} now={snap.generatedAt} lang={lang} t={t} />
       <Hardware hw={snap.hardware} cpu={cpu} lang={lang} t={t} />
       <Capacity state={snap.capacity} lang={lang} t={t} />
-      <UpdateLine u={snap.update} t={t} />
+      <UpdateLine u={snap.update} t={t} lang={lang} />
       {snap.skippedLines > 0 && <p className="muted">{t("app.skipped", { n: fmtNum(snap.skippedLines, lang) })}</p>}
     </main>
   );
 }
 
-function UpdateLine({ u, t }: { u: Snapshot["update"]; t: T }) {
+function UpdateLine({ u, t, lang }: { u: Snapshot["update"]; t: T; lang: Lang }) {
   const v = u.version ?? "";
   const text =
     u.mode === "off" ? t("update.off")
@@ -92,13 +97,13 @@ function UpdateLine({ u, t }: { u: Snapshot["update"]; t: T }) {
     : u.state === "up-to-date" ? t("update.upToDate")
     : u.state === "available" ? t("update.available", { version: v })
     : u.state === "installed" ? t("update.installed", { version: v })
-    : u.state === "error" ? t("update.error")
+    : u.state === "error" ? (u.error ? describeUpdateError(lang, u.error) : t("update.error"))
     : "";
   const auto = u.mode === "auto";
   return (
-    <p className="muted small row between">
+    <p className="muted small update-line">
       <span>{text}</span>
-      <button onClick={() => vscode.postMessage({ type: "updateAction", action: auto ? "disable" : "enable" })}>
+      <button type="button" className="btn-2 sm" onClick={() => vscode.postMessage({ type: "updateAction", action: auto ? "disable" : "enable" })}>
         {auto ? t("update.btnDisable") : t("update.btnEnable")}
       </button>
     </p>

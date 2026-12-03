@@ -77,6 +77,8 @@ export class UpdateError extends Error {
     message: string,
     /** ms to wait before retrying when the server told us (rate limit) */
     readonly retryAfterMs?: number,
+    /** HTTP status when the failure came from GitHub */
+    readonly status?: number,
   ) {
     super(message);
   }
@@ -98,7 +100,7 @@ function httpError(what: string, r: FetchResponse, now: number): UpdateError {
     else if (r.headers.get("x-ratelimit-remaining") === "0" && Number.isFinite(reset) && reset > 0)
       wait = Math.max(0, reset * 1000 - now);
   }
-  return new UpdateError(`${what} failed: HTTP ${r.status}`, wait);
+  return new UpdateError(`${what} failed: HTTP ${r.status}`, wait, r.status);
 }
 
 export function validRepo(repo: string): boolean {
@@ -168,7 +170,7 @@ export type CheckResult =
   | { kind: "no-token" }
   | { kind: "up-to-date" }
   | { kind: "available"; candidate: Candidate }
-  | { kind: "error"; message: string; retryAfterMs?: number };
+  | { kind: "error"; message: string; retryAfterMs?: number; status?: number };
 
 /** One check. Never throws. No token -> no request at all. Never offers an older/equal version. */
 export async function checkForUpdate(d: { fetch: Fetch; repo: string; token: string | undefined; current: string; now?: number }): Promise<CheckResult> {
@@ -179,7 +181,7 @@ export async function checkForUpdate(d: { fetch: Fetch; repo: string; token: str
     if (!c || !isNewer(c.version, d.current)) return { kind: "up-to-date" };
     return { kind: "available", candidate: c };
   } catch (e) {
-    return { kind: "error", message: e instanceof UpdateError ? e.message : "update check failed", ...(e instanceof UpdateError && e.retryAfterMs !== undefined ? { retryAfterMs: e.retryAfterMs } : {}) };
+    return { kind: "error", message: e instanceof UpdateError ? e.message : "update check failed", ...(e instanceof UpdateError && e.retryAfterMs !== undefined ? { retryAfterMs: e.retryAfterMs } : {}), ...(e instanceof UpdateError && e.status !== undefined ? { status: e.status } : {}) };
   }
 }
 

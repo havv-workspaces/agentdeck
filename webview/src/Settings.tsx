@@ -1,62 +1,163 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import type { StringKey } from "../../src/i18n/strings";
 import { GLOBAL_DEFAULT_DIR, isGlobalDir } from "../../src/shared/handoffDir";
 import type { HandoffScope, HandoffState, HostToWebview, Snapshot, WebviewToHost } from "../../src/shared/protocol";
 import { type HandoffForm, type WindowRow, formFromValues, payloadFromForm, recordToRows, rowsToRecord } from "./settingsModel";
 
 type T = (key: StringKey, vars?: Record<string, string | number>) => string;
+type Post = (m: WebviewToHost) => void;
 interface Props {
   snap: Snapshot;
   t: T;
-  post: (m: WebviewToHost) => void;
+  post: Post;
   onBack: () => void;
 }
 
-const Seg = <V extends string>({ value, options, onPick }: { value: V; options: { v: V; label: string }[]; onPick: (v: V) => void }) => (
-  <span className="lang" role="group">
-    {options.map((o) => (
-      <button key={o.v} className={o.v === value ? "active" : ""} aria-pressed={o.v === value} onClick={() => onPick(o.v)}>
-        {o.label}
-      </button>
-    ))}
-  </span>
-);
+// ---------- small building blocks ----------
 
-function WindowTable({ rows, onChange, t }: { rows: WindowRow[]; onChange: (r: WindowRow[]) => void; t: T }) {
+const Icon = ({ d }: { d: string }) => (
+  <svg className="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+    <path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+export const ICON_BACK = "M10 3 5 8l5 5";
+export const ICON_GEAR =
+  "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM6.7 1.5h2.6l.4 1.6 1.1.6 1.6-.5 1.3 2.2-1.2 1.2v1.2l1.2 1.2-1.3 2.2-1.6-.5-1.1.6-.4 1.6H6.7l-.4-1.6-1.1-.6-1.6.5-1.3-2.2 1.2-1.2V7.6L2.3 6.4l1.3-2.2 1.6.5 1.1-.6.4-1.6Z";
+const ICON_X = "M4 4l8 8M12 4l-8 8";
+export const GearIcon = () => <Icon d={ICON_GEAR} />;
+
+/** Segmented control (radio group): 2-4 short choices, arrow keys move the selection. */
+function Seg<V extends string>({ value, options, onPick, label }: { value: V; options: { v: V; label: string }[]; onPick: (v: V) => void; label: string }) {
+  const move = (dir: number) => {
+    const i = options.findIndex((o) => o.v === value);
+    const n = options[(i + dir + options.length) % options.length];
+    if (n) onPick(n.v);
+  };
   return (
-    <div>
-      {rows.map((r, i) => (
-        <div className="row" key={i}>
-          <input
-            type="text"
-            placeholder={t("settings.windows.model")}
-            value={r.key}
-            onChange={(e) => onChange(rows.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))}
-          />
-          <input
-            type="number"
-            min={1000}
-            value={r.value}
-            onChange={(e) => onChange(rows.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
-          />
-          <button onClick={() => onChange(rows.filter((_, j) => j !== i))}>{t("settings.windows.remove")}</button>
-        </div>
+    <div
+      className="seg"
+      role="radiogroup"
+      aria-label={label}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") (e.preventDefault(), move(1));
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") (e.preventDefault(), move(-1));
+      }}
+    >
+      {options.map((o) => (
+        <button
+          key={o.v}
+          type="button"
+          role="radio"
+          aria-checked={o.v === value}
+          tabIndex={o.v === value ? 0 : -1}
+          className={o.v === value ? "on" : ""}
+          onClick={() => onPick(o.v)}
+        >
+          {o.label}
+        </button>
       ))}
-      <button onClick={() => onChange([...rows, { key: "", value: "1000000" }])}>{t("settings.windows.add")}</button>
     </div>
   );
 }
 
-export function SettingsPage({ snap, t, post, onBack }: Props) {
+/** A settings row: label + short description on the left, control on the right; wraps below when narrow. */
+function Field({ label, desc, error, wide, children, htmlFor }: { label: string; desc?: string; error?: string; wide?: boolean; children: ReactNode; htmlFor?: string }) {
   return (
-    <main>
-      <header className="row between">
+    <div className={`field${wide ? " wide" : ""}`}>
+      <div className="field-text">
+        {htmlFor ? (
+          <label htmlFor={htmlFor} className="field-label">
+            {label}
+          </label>
+        ) : (
+          <span className="field-label">{label}</span>
+        )}
+        {desc && <div className="desc">{desc}</div>}
+      </div>
+      <div className="field-ctl">{children}</div>
+      {error && (
+        <div className="err" role="alert">
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const NumInput = ({ id, value, onChange, unit, min, max, ariaLabel }: { id?: string; value: string; onChange: (v: string) => void; unit: string; min?: number; max?: number; ariaLabel?: string }) => (
+  <span className="num-in">
+    <input id={id} type="number" inputMode="numeric" min={min} max={max} value={value} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)} />
+    <span className="unit">{unit}</span>
+  </span>
+);
+
+function Card({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
+  return (
+    <details className="card" open={open}>
+      <summary>
+        <span className="chev" aria-hidden="true" />
+        <h2>{title}</h2>
+      </summary>
+      <div className="card-body">{children}</div>
+    </details>
+  );
+}
+
+function WindowTable({ rows, onChange, t }: { rows: WindowRow[]; onChange: (r: WindowRow[]) => void; t: T }) {
+  return (
+    <div className="wtable">
+      {rows.map((r, i) => (
+        <div className="wrow" key={i}>
+          <input
+            type="text"
+            aria-label={t("settings.windows.model")}
+            placeholder={t("settings.windows.model")}
+            value={r.key}
+            onChange={(e) => onChange(rows.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))}
+          />
+          <NumInput
+            ariaLabel={t("settings.windows")}
+            value={r.value}
+            min={1000}
+            unit={t("unit.tokens")}
+            onChange={(v) => onChange(rows.map((x, j) => (j === i ? { ...x, value: v } : x)))}
+          />
+          <button type="button" className="icon-btn" title={t("settings.windows.remove")} aria-label={t("settings.windows.remove")} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+            <Icon d={ICON_X} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className="btn-2 sm" onClick={() => onChange([...rows, { key: "", value: "1000000" }])}>
+        + {t("settings.windows.add")}
+      </button>
+    </div>
+  );
+}
+
+/** "C:\very\long\path\x" -> "C:\very\l...ng\path\x" (keeps both ends); the full path stays in the tooltip. */
+export function midTruncate(s: string, max = 52): string {
+  if (s.length <= max) return s;
+  const head = Math.ceil((max - 1) * 0.4);
+  return `${s.slice(0, head)}\u2026${s.slice(s.length - (max - 1 - head))}`;
+}
+
+// ---------- page ----------
+
+export function SettingsPage({ snap, t, post, onBack }: Props) {
+  const h = useHandoff(post);
+  return (
+    <main className="sp">
+      <header className="page-head">
+        <button type="button" className="btn-ghost" onClick={onBack} aria-label={t("settings.back")}>
+          <Icon d={ICON_BACK} /> {t("settings.back")}
+        </button>
         <h1>{t("settings.title")}</h1>
-        <button onClick={onBack}>{t("settings.back")}</button>
       </header>
       <General snap={snap} t={t} post={post} />
-      <ContextSettings snap={snap} t={t} post={post} />
-      <Handoff t={t} post={post} />
+      <ContextCard snap={snap} t={t} post={post} />
+      <HandoffCard h={h} t={t} post={post} />
+      <PluginCard h={h} t={t} post={post} />
+      <SaveBar h={h} t={t} post={post} />
     </main>
   );
 }
@@ -64,11 +165,11 @@ export function SettingsPage({ snap, t, post, onBack }: Props) {
 function General({ snap, t, post }: Omit<Props, "onBack">) {
   const set = (key: "language" | "update.mode", value: string) => post({ type: "setSetting", key, value });
   return (
-    <section>
-      <h2>{t("settings.general")}</h2>
-      <div className="row between">
-        <span>{t("settings.language")}</span>
+    <Card title={t("settings.general")}>
+      <p className="desc note">{t("settings.instant")}</p>
+      <Field label={t("settings.language")} desc={t("settings.language.desc")}>
         <Seg
+          label={t("settings.language")}
           value={snap.langSetting}
           options={[
             { v: "auto", label: t("settings.lang.auto") },
@@ -77,10 +178,10 @@ function General({ snap, t, post }: Omit<Props, "onBack">) {
           ]}
           onPick={(v) => set("language", v)}
         />
-      </div>
-      <div className="row between">
-        <span>{t("settings.update")}</span>
+      </Field>
+      <Field label={t("settings.update")} desc={t("settings.update.desc")}>
         <Seg
+          label={t("settings.update")}
           value={snap.update.mode}
           options={[
             { v: "off", label: t("settings.update.off") },
@@ -89,17 +190,21 @@ function General({ snap, t, post }: Omit<Props, "onBack">) {
           ]}
           onPick={(v) => set("update.mode", v)}
         />
+      </Field>
+      <div className="btn-row">
+        <button type="button" className="btn-2 sm" onClick={() => post({ type: "setToken" })}>
+          {t("settings.setToken")}
+        </button>
+        <button type="button" className="btn-2 sm" onClick={() => post({ type: "checkUpdate" })}>
+          {t("settings.checkNow")}
+        </button>
       </div>
-      <div className="row">
-        <button onClick={() => post({ type: "setToken" })}>{t("settings.setToken")}</button>
-        <button onClick={() => post({ type: "checkUpdate" })}>{t("settings.checkNow")}</button>
-      </div>
-    </section>
+    </Card>
   );
 }
 
-function ContextSettings({ snap, t, post }: Omit<Props, "onBack">) {
-  const sig = JSON.stringify(snap.windows) + JSON.stringify(snap.thresholds);
+function ContextCard({ snap, t, post }: Omit<Props, "onBack">) {
+  const baseSig = JSON.stringify([snap.windows, snap.thresholds]);
   const [def, setDef] = useState(String(snap.windows.default ?? 1000000));
   const [rows, setRows] = useState<WindowRow[]>(recordToRows(snap.windows, true));
   const [compact, setCompact] = useState(String(snap.thresholds.compact));
@@ -110,51 +215,90 @@ function ContextSettings({ snap, t, post }: Omit<Props, "onBack">) {
     setCompact(String(snap.thresholds.compact));
     setWarn(String(snap.thresholds.warn));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig]);
+  }, [baseSig]);
   const rec = rowsToRecord([{ key: "default", value: def }, ...rows]);
   const c = Number(compact);
   const w = Number(warn);
   const thrOk = c > 0 && w <= 100 && c < w;
+  const cur = JSON.stringify([rec ?? "x", c, w]);
+  const dirty = cur !== JSON.stringify([rowsToRecord(recordToRows(snap.windows)) ?? "x", Number(snap.thresholds.compact), Number(snap.thresholds.warn)]);
+  const save = () => {
+    if (rec) post({ type: "setSetting", key: "contextWindows", value: rec });
+    if (thrOk) post({ type: "setSetting", key: "contextThresholds", value: { compact: c, warn: w } });
+  };
+  const canSave = !!rec && thrOk && dirty;
   return (
-    <section>
-      <h2>{t("settings.context")}</h2>
-      <h3>{t("settings.windows")}</h3>
-      <div className="row">
-        <span>{t("settings.windows.default")}</span>
-        <input type="number" min={1000} value={def} onChange={(e) => setDef(e.target.value)} />
+    <Card title={t("settings.context")}>
+      <Field label={t("settings.windows")} desc={t("settings.windows.desc")} wide error={rec ? undefined : t("err.contextWindow")}>
+        <div className="wtable">
+          <div className="wrow">
+            <span className="wdef">{t("settings.windows.default")}</span>
+            <NumInput ariaLabel={t("settings.windows.default")} value={def} min={1000} unit={t("unit.tokens")} onChange={setDef} />
+          </div>
+        </div>
+        <WindowTable rows={rows} onChange={setRows} t={t} />
+      </Field>
+      <Field label={t("settings.thresholds")} desc={t("settings.thresholds.desc")} wide error={thrOk ? undefined : t("settings.thresholds.err")}>
+        <div className="pair">
+          <label className="mini">
+            <span>{t("settings.compact")}</span>
+            <NumInput value={compact} min={1} max={100} unit="%" onChange={setCompact} />
+          </label>
+          <label className="mini">
+            <span>{t("settings.warn")}</span>
+            <NumInput value={warn} min={1} max={100} unit="%" onChange={setWarn} />
+          </label>
+        </div>
+      </Field>
+      <div className="btn-row">
+        <button type="button" className="btn-1 sm" disabled={!canSave} onClick={save}>
+          {t("ui.save")}
+        </button>
+        <span className="status" role="status">
+          {dirty ? t("ui.dirty") : ""}
+        </span>
       </div>
-      <WindowTable rows={rows} onChange={setRows} t={t} />
-      <button disabled={!rec} onClick={() => rec && post({ type: "setSetting", key: "contextWindows", value: rec })}>
-        {t("settings.apply")}
-      </button>
-      <h3>{t("settings.thresholds")}</h3>
-      <div className="row">
-        <span>{t("settings.compact")}</span>
-        <input type="number" min={1} max={100} value={compact} onChange={(e) => setCompact(e.target.value)} />
-        <span>{t("settings.warn")}</span>
-        <input type="number" min={1} max={100} value={warn} onChange={(e) => setWarn(e.target.value)} />
-      </div>
-      <button disabled={!thrOk} onClick={() => post({ type: "setSetting", key: "contextThresholds", value: { compact: c, warn: w } })}>
-        {t("settings.apply")}
-      </button>
-    </section>
+    </Card>
   );
 }
 
-function Handoff({ t, post }: Pick<Props, "t" | "post">) {
+// ---------- session-handoff (file owned by the plugin) ----------
+
+interface HandoffCtl {
+  scope: HandoffScope;
+  setScope: (s: HandoffScope) => void;
+  state: HandoffState | null;
+  form: HandoffForm | null;
+  up: (p: Partial<HandoffForm>) => void;
+  dirty: boolean;
+  result: { ok: boolean; errors: { field: string; code: string }[]; file: string } | null;
+  clearResult: () => void;
+  dirFail: boolean;
+  customOpen: boolean;
+  setCustomOpen: (b: boolean) => void;
+  copied: boolean;
+  setCopied: (b: boolean) => void;
+}
+
+function useHandoff(post: Post): HandoffCtl {
   const [scope, setScope] = useState<HandoffScope>({ kind: "user" });
   const [state, setState] = useState<HandoffState | null>(null);
   const [form, setForm] = useState<HandoffForm | null>(null);
-  const [result, setResult] = useState<{ ok: boolean; errors: { field: string; code: string }[]; file: string } | null>(null);
+  const [baseline, setBaseline] = useState("");
+  const [result, setResult] = useState<HandoffCtl["result"]>(null);
   const [dirFail, setDirFail] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const onMsg = (e: MessageEvent<HostToWebview>) => {
       const m = e.data;
       if (m?.type === "handoffState") {
+        const f = formFromValues(m.state.values);
         setState(m.state);
-        setForm(formFromValues(m.state.values));
+        setForm(f);
+        setBaseline(JSON.stringify(payloadFromForm(f)));
+        setCustomOpen(false);
       } else if (m?.type === "handoffSaved") setResult({ ok: m.ok, errors: m.errors, file: m.file });
       else if (m?.type === "handoffDirPicked") {
         setDirFail(m.dir === null);
@@ -166,34 +310,80 @@ function Handoff({ t, post }: Pick<Props, "t" | "post">) {
   }, []);
   useEffect(() => {
     setResult(null);
+    setDirFail(false);
     post({ type: "hoLoad", scope });
   }, [scope, post]);
 
-  const up = (patch: Partial<HandoffForm>) => setForm((f) => (f ? { ...f, ...patch } : f));
-  const kinds: { v: HandoffScope["kind"]; label: string }[] = [
-    { v: "user", label: t("settings.scope.user") },
-    { v: "workspace", label: t("settings.scope.workspace") },
-    { v: "submodule", label: t("settings.scope.submodule") },
-  ];
+  return {
+    scope,
+    setScope,
+    state,
+    form,
+    up: (p) => setForm((f) => (f ? { ...f, ...p } : f)),
+    dirty: !!form && JSON.stringify(payloadFromForm(form)) !== baseline,
+    result,
+    clearResult: () => setResult(null),
+    dirFail,
+    customOpen,
+    setCustomOpen,
+    copied,
+    setCopied,
+  };
+}
+
+function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
+  const { scope, state, form, up, result } = h;
+  const uid = useId();
+  const id = (n: string) => `${uid}-${n}`;
+  const errOf = (field: string) => {
+    const e = result && !result.ok ? result.errors.find((x) => x.field === field) : undefined;
+    return e ? t(`err.${e.code}` as StringKey) : undefined;
+  };
   const repos = state?.scopes.repos ?? [];
   const pickKind = (k: HandoffScope["kind"]) => {
-    if (k === "submodule") setScope(repos[0] ? { kind: "submodule", path: repos[0] } : scope);
-    else setScope({ kind: k });
+    if (k === "submodule") h.setScope(repos[0] ? { kind: "submodule", path: repos[0] } : scope);
+    else h.setScope({ kind: k });
   };
   const noScope = !!state && !state.file;
-  const cwOk = form ? (form.cwKind === "number" ? true : !!rowsToRecord(form.cwRows)) : true;
+  const tableOk = form ? form.cwKind === "number" || !!rowsToRecord(form.cwRows) : true;
+  const dir = form ? form.handoffDir.trim() : "";
+  const sub = "docs/handoff";
+  const proj = ".claude/handoff";
+  const choice: "global" | "project" | "sub" | "custom" = h.customOpen ? "custom" : dir === GLOBAL_DEFAULT_DIR ? "global" : dir === proj ? "project" : dir === sub ? "sub" : "custom";
+  const choose = (c: typeof choice) => {
+    if (!form) return;
+    if (c === "global") (up({ handoffDir: GLOBAL_DEFAULT_DIR }), h.setCustomOpen(false));
+    else if (c === "project") (up({ handoffDir: proj }), h.setCustomOpen(false));
+    else if (c === "sub") (up({ handoffDir: sub, perSubmodule: true }), h.setCustomOpen(false));
+    else {
+      h.setCustomOpen(true);
+      post({ type: "hoPickDir", scope });
+    }
+  };
+  const opts: { c: typeof choice; name: string; path: string }[] = [
+    { c: "global", name: t("ho.dir.global"), path: GLOBAL_DEFAULT_DIR },
+    { c: "project", name: t("ho.dir.project"), path: proj },
+    { c: "sub", name: t("ho.dir.submodule"), path: sub },
+    { c: "custom", name: t("ho.dir.pick"), path: choice === "custom" && dir ? dir : t("ho.dir.pickHint") },
+  ];
 
   return (
-    <section>
-      <h2>{t("settings.handoff")}</h2>
-      <p className="muted small">{t("settings.handoff.note")}</p>
-      <PluginBox state={state} t={t} post={post} copied={copied} onCopy={() => { post({ type: "copyInstall" }); setCopied(true); }} />
-      <div className="row between">
-        <span>{t("settings.scope")}</span>
-        <Seg value={scope.kind} options={kinds} onPick={pickKind} />
-      </div>
+    <Card title={t("settings.handoff")}>
+      <p className="desc note">{t("settings.handoff.note")}</p>
+      <Field label={t("settings.scope")} desc={t("settings.scope.desc")}>
+        <Seg
+          label={t("settings.scope")}
+          value={scope.kind}
+          options={[
+            { v: "user", label: t("settings.scope.user") },
+            { v: "workspace", label: t("settings.scope.workspace") },
+            { v: "submodule", label: t("settings.scope.submodule") },
+          ]}
+          onPick={pickKind}
+        />
+      </Field>
       {scope.kind === "submodule" && (
-        <select value={scope.path} onChange={(e) => setScope({ kind: "submodule", path: e.target.value })}>
+        <select className="full" aria-label={t("settings.scope.submodule")} value={scope.path} onChange={(e) => h.setScope({ kind: "submodule", path: e.target.value })}>
           {repos.map((r) => (
             <option key={r} value={r}>
               {r}
@@ -202,45 +392,52 @@ function Handoff({ t, post }: Pick<Props, "t" | "post">) {
         </select>
       )}
       {state && (
-        <p className="small muted">
-          {t("settings.file")}: {state.file || t("settings.file.noScope")}
-          {state.file && !state.exists ? ` (${t("settings.file.new")})` : ""}
-        </p>
+        <div className="filebox">
+          <span className="desc">{t("ho.file.label")}</span>
+          <code className="path" title={state.file}>
+            {state.file ? midTruncate(state.file) : t("settings.file.noScope")}
+          </code>
+          {state.file && !state.exists && <span className="desc">({t("settings.file.new")})</span>}
+        </div>
       )}
       {state?.broken && <p className="banner over">{t("settings.file.broken")}</p>}
       {state && state.invalid.length > 0 && <p className="banner warn">{t("settings.file.invalid", { keys: state.invalid.join(", ") })}</p>}
+
       {form && !noScope && (
-        <div className="form">
-          <label>
-            {t("ho.mode")}
-            <Seg value={form.mode} options={(["off", "remind", "auto"] as const).map((v) => ({ v, label: t(`ho.mode.${v}`) }))} onPick={(mode) => up({ mode })} />
+        <>
+          <Field label={t("ho.mode")} desc={t("ho.mode.desc")} error={errOf("mode")}>
+            <Seg label={t("ho.mode")} value={form.mode} options={(["off", "remind", "auto"] as const).map((v) => ({ v, label: t(`ho.mode.${v}`) }))} onPick={(mode) => up({ mode })} />
+          </Field>
+          <Field label={t("ho.remindAt")} desc={t("ho.remindAt.desc")} htmlFor={id("remind")} error={errOf("remindAt")}>
+            <NumInput id={id("remind")} value={form.remindAt} min={1} max={100} unit="%" onChange={(remindAt) => up({ remindAt })} />
+          </Field>
+          <Field label={t("ho.autoAt")} desc={t("ho.autoAt.desc")} htmlFor={id("auto")} error={errOf("autoAt")}>
+            <NumInput id={id("auto")} value={form.autoAt} min={1} max={100} unit="%" onChange={(autoAt) => up({ autoAt })} />
+          </Field>
+          <Field label={t("ho.maxChain")} desc={t("ho.maxChain.desc")} htmlFor={id("chain")} error={errOf("maxChain")}>
+            <NumInput id={id("chain")} value={form.maxChain} min={1} max={20} unit="" onChange={(maxChain) => up({ maxChain })} />
+          </Field>
+          <label className="check">
+            <input type="checkbox" checked={form.continue} onChange={(e) => up({ continue: e.target.checked })} />
+            <span>
+              <span className="field-label">{t("ho.continue")}</span>
+              <span className="desc">{t("ho.continue.desc")}</span>
+              {form.continue && <span className="warn-text">{t("ho.continue.warn")}</span>}
+            </span>
           </label>
-          <label>
-            {t("ho.remindAt")}
-            <input type="number" min={1} max={100} value={form.remindAt} onChange={(e) => up({ remindAt: e.target.value })} />
+          <label className="check">
+            <input type="checkbox" checked={form.perSubmodule} onChange={(e) => up({ perSubmodule: e.target.checked })} />
+            <span>
+              <span className="field-label">{t("ho.perSubmodule")}</span>
+              <span className="desc">{t("ho.perSubmodule.desc")}</span>
+            </span>
           </label>
-          <label>
-            {t("ho.autoAt")}
-            <input type="number" min={1} max={100} value={form.autoAt} onChange={(e) => up({ autoAt: e.target.value })} />
-          </label>
-          <label>
-            {t("ho.maxChain")}
-            <input type="number" min={1} max={20} value={form.maxChain} onChange={(e) => up({ maxChain: e.target.value })} />
-          </label>
-          <label>
-            <input type="checkbox" checked={form.continue} onChange={(e) => up({ continue: e.target.checked })} /> {t("ho.continue")}
-          </label>
-          {form.continue && <p className="banner warn">{t("ho.continue.warn")}</p>}
-          <label>
-            <input type="checkbox" checked={form.perSubmodule} onChange={(e) => up({ perSubmodule: e.target.checked })} /> {t("ho.perSubmodule")}
-          </label>
-          <label>
-            {t("ho.gitnexusIndex")}
-            <Seg value={form.gitnexusIndex} options={(["off", "auto"] as const).map((v) => ({ v, label: t(`ho.gitnexusIndex.${v}`) }))} onPick={(gitnexusIndex) => up({ gitnexusIndex })} />
-          </label>
-          <label>
-            {t("ho.language")}
+          <Field label={t("ho.gitnexusIndex")} desc={t("ho.gitnexusIndex.desc")} error={errOf("gitnexusIndex")}>
+            <Seg label={t("ho.gitnexusIndex")} value={form.gitnexusIndex} options={(["off", "auto"] as const).map((v) => ({ v, label: t(`ho.gitnexusIndex.${v}`) }))} onPick={(gitnexusIndex) => up({ gitnexusIndex })} />
+          </Field>
+          <Field label={t("ho.language")} desc={t("ho.language.desc")} error={errOf("language")}>
             <Seg
+              label={t("ho.language")}
               value={form.language}
               options={[
                 { v: "auto", label: t("settings.lang.auto") },
@@ -249,10 +446,10 @@ function Handoff({ t, post }: Pick<Props, "t" | "post">) {
               ]}
               onPick={(language) => up({ language })}
             />
-          </label>
-          <div>
-            {t("ho.contextWindow")}
+          </Field>
+          <Field label={t("ho.contextWindow")} desc={t("ho.contextWindow.desc")} wide error={errOf("contextWindow") ?? (tableOk ? undefined : t("err.contextWindow"))}>
             <Seg
+              label={t("ho.contextWindow")}
               value={form.cwKind}
               options={[
                 { v: "number", label: t("ho.cw.number") },
@@ -260,60 +457,96 @@ function Handoff({ t, post }: Pick<Props, "t" | "post">) {
               ]}
               onPick={(cwKind) => up({ cwKind })}
             />
-            {form.cwKind === "number" ? (
-              <input type="number" min={1000} value={form.cwNumber} onChange={(e) => up({ cwNumber: e.target.value })} />
-            ) : (
-              <WindowTable rows={form.cwRows} onChange={(cwRows) => up({ cwRows })} t={t} />
-            )}
-          </div>
-          <div>
-            {t("ho.handoffDir")}
-            <div className="row">
-              <button onClick={() => up({ handoffDir: GLOBAL_DEFAULT_DIR })}>{t("ho.dir.global")}</button>
-              <button onClick={() => up({ handoffDir: ".claude/handoff" })}>{t("ho.dir.project")}</button>
-              <button onClick={() => up({ handoffDir: "docs/handoff", perSubmodule: true })}>{t("ho.dir.submodule")}</button>
-              <button onClick={() => post({ type: "hoPickDir", scope })}>{t("ho.dir.pick")}</button>
+            <div className="gap-top">
+              {form.cwKind === "number" ? (
+                <NumInput ariaLabel={t("ho.contextWindow")} value={form.cwNumber} min={1000} unit={t("unit.tokens")} onChange={(cwNumber) => up({ cwNumber })} />
+              ) : (
+                <WindowTable rows={form.cwRows} onChange={(cwRows) => up({ cwRows })} t={t} />
+              )}
             </div>
-            <input type="text" value={form.handoffDir} onChange={(e) => up({ handoffDir: e.target.value })} />
-            {dirFail && <p className="banner warn">{t("ho.dir.pickFail")}</p>}
-            {isGlobalDir(form.handoffDir.trim().replace(/\\/g, "/")) && <p className="small muted">{t("ho.dir.globalNote")}</p>}
-          </div>
-          <button
-            disabled={!cwOk || state?.broken}
-            onClick={() => {
-              setResult(null);
-              post({ type: "hoSave", scope, config: payloadFromForm(form) });
-            }}
-          >
-            {t("ho.save")}
-          </button>
-          {result && (
-            <div className={`banner ${result.ok ? "ok" : "over"}`}>
-              {result.ok ? t("ho.saved", { file: result.file }) : t("ho.notSaved")}
-              {result.errors.map((e, i) => (
-                <div key={i} className="small">
-                  {e.field}: {t(`err.${e.code}` as StringKey)}
-                </div>
+          </Field>
+          <Field label={t("ho.handoffDir")} desc={t("ho.handoffDir.desc")} wide error={errOf("handoffDir") ?? (h.dirFail ? t("ho.dir.pickFail") : undefined)}>
+            <div className="opts" role="radiogroup" aria-label={t("ho.handoffDir")}>
+              {opts.map((o) => (
+                <label key={o.c} className={`opt${choice === o.c ? " on" : ""}`}>
+                  <input type="radio" name={id("dir")} checked={choice === o.c} onChange={() => choose(o.c)} />
+                  <span className="opt-text">
+                    <span className="opt-name">{o.name}</span>
+                    <code className="opt-path">{o.path}</code>
+                  </span>
+                </label>
               ))}
             </div>
-          )}
-        </div>
+            {choice === "custom" && (
+              <input className="full gap-top mono" type="text" aria-label={t("ho.dir.customPath")} value={form.handoffDir} onChange={(e) => up({ handoffDir: e.target.value })} />
+            )}
+            {isGlobalDir(dir.replace(/\\/g, "/")) && <p className="desc gap-top">{t("ho.dir.globalNote")}</p>}
+          </Field>
+        </>
       )}
-    </section>
+    </Card>
   );
 }
 
-function PluginBox({ state, t, copied, onCopy }: { state: HandoffState | null; t: T; post: Props["post"]; copied: boolean; onCopy: () => void }) {
-  if (!state) return null;
-  if (state.plugin.installed)
-    return <p className="small">{t("plugin.installed", { version: state.plugin.version || "?" })}</p>;
+function PluginCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
+  const p = h.state?.plugin;
   return (
-    <div className="banner warn">
-      <div>{t("plugin.missing")}</div>
-      <pre className="small">
-        {"claude plugin marketplace add https://github.com/havv-workspaces/session-handoff.git#dev\nclaude plugin install session-handoff@session-handoff-marketplace"}
-      </pre>
-      <button onClick={onCopy}>{copied ? t("plugin.copied") : t("plugin.copy")}</button>
+    <Card title={t("plugin.title")}>
+      {!p ? null : p.installed ? (
+        <p className="ok-text">{t("plugin.installed", { version: p.version || "?" })}</p>
+      ) : (
+        <div className="banner warn">
+          <div>{t("plugin.missing")}</div>
+          <pre className="mono">
+            {"claude plugin marketplace add https://github.com/havv-workspaces/session-handoff.git#dev\nclaude plugin install session-handoff@session-handoff-marketplace"}
+          </pre>
+          <button
+            type="button"
+            className="btn-2 sm"
+            onClick={() => {
+              post({ type: "copyInstall" });
+              h.setCopied(true);
+            }}
+          >
+            {h.copied ? t("plugin.copied") : t("plugin.copy")}
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Sticky bar at the bottom of the page: the one primary Save for the session-handoff block + status. */
+function SaveBar({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
+  const { form, state, result } = h;
+  if (!form || !state?.file) return null;
+  const tableOk = form.cwKind === "number" || !!rowsToRecord(form.cwRows);
+  const fieldErrs = result && !result.ok ? result.errors : [];
+  let status = "";
+  let kind = "";
+  if (fieldErrs.length) (status = t("ho.notSaved"), (kind = "bad"));
+  else if (h.dirty) (status = t("ui.dirty"), (kind = "dirty"));
+  else if (result?.ok) (status = t("ui.saved"), (kind = "ok"));
+  return (
+    <div className="savebar">
+      <button
+        type="button"
+        className="btn-1"
+        disabled={!tableOk || state.broken || !h.dirty}
+        onClick={() => {
+          h.clearResult();
+          post({ type: "hoSave", scope: h.scope, config: payloadFromForm(form) });
+        }}
+      >
+        {t("ui.save")}
+      </button>
+      <span className={`status ${kind}`} role="status" aria-live="polite">
+        {kind && <span className={`mark ${kind}`} aria-hidden="true" />}
+        {status}
+      </span>
+      <span className="savebar-file desc" title={state.file}>
+        {midTruncate(state.file, 40)}
+      </span>
     </div>
   );
 }

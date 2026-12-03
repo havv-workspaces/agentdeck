@@ -118,6 +118,8 @@ export interface UpdateStatus {
   mode: "off" | "notify" | "auto";
   state: "off" | "no-token" | "up-to-date" | "available" | "installed" | "error";
   version?: string;
+  /** set with state "error": what to tell the user (no token, no account name) */
+  error?: { status?: number; repo: string; retryMin?: number };
 }
 
 /** Where the session-handoff plugin config is read/written. `path` must be one of the known repos. */
