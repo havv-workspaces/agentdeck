@@ -142,6 +142,10 @@ Thông báo lỗi updater (`src/i18n/updateError.ts`): 404 = token không truy c
 
 Trạng thái plugin: chỉ đọc khoá `session-handoff@*` và `version` trong `installed_plugins.json`.
 
+## 12d2. Danh sách phiên (webview)
+
+`webview/src/Sessions.tsx` + mô hình thuần `webview/src/sessionsModel.ts`. "Đang mở" = cờ `alive` có sẵn (pid trong `sessions/*.json` còn tồn tại, dùng chung với cảnh báo capacity/phiên rảnh); phiên có pid sống nhưng `status` lạ vẫn là đang mở (giả định: pid sống đủ để coi là mở; ngược lại phiên đã đóng mà pid bị hệ điều hành tái sử dụng sẽ bị coi sống, chưa xử lý). Bộ lọc chỉ ở tầng hiển thị: `buildSnapshot`, tổng hợp theo repo/ngày và chi phí tổng KHÔNG đổi (vẫn gồm phiên đã đóng). Thứ tự: bận trước (`isBusyStatus`), rồi `lastActivity` giảm dần. Công tắc "Hiện cả phiên đã đóng" lưu bằng `vscode.setState` của webview (mặc định tắt), phiên đã đóng nằm trong nhóm `<details>` "Đã đóng (N)" thu gọn, mờ hơn, không pill khuyến nghị. Thẻ: tiêu đề 2 dòng + chi phí (chỉ khi > 0), chip repo/model/id8, trạng thái + thời gian + huy hiệu rảnh, thanh ngữ cảnh có vạch ngưỡng, một pill khuyến nghị (icon SVG + chữ, không chỉ màu), tooltip có câu đầy đủ và số token. Ghi chú cửa sổ giả định hiện đúng một lần ở đầu danh sách (`assumedWindowNote`), chỉ tính phiên đang mở. Trạng thái rỗng: "Không có phiên nào đang mở" + gợi ý. Đã chụp bằng Chromium ở 280/360/510/800px, tối + sáng, với dữ liệu giả (2 phiên sống bận/chờ, 3 đã đóng, tiêu đề rất dài, repo lồng nhau, chi phí 0 và lớn): không tràn ngang.
+
 ## 12e. Cảnh báo phiên rảnh
 
 Mục tiêu: nhắc user chạy handoff khi một phiên đang sống ở ngữ cảnh cao, đã rảnh và chưa có handoff gần đây. KHÔNG gọi mạng, KHÔNG tốn lượt dùng, KHÔNG chạy `claude`; chỉ `vscode.window.showInformationMessage`.

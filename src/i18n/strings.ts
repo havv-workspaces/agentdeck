@@ -217,6 +217,19 @@ const en = {
   "settings.idle.cooldownMinutes": "Cooldown",
   "settings.idle.cooldownMinutes.desc": "Minimum time between two warnings for the same session (context must also grow by about 5 points).",
   "unit.min": "min",
+  "sessions.open": "Open sessions ({n})",
+  "sessions.showClosed": "Show closed sessions",
+  "sessions.closedGroup": "Closed ({n})",
+  "sessions.emptyOpen": "No open sessions",
+  "sessions.emptyHint": "Start Claude Code in a repo and its session shows up here.",
+  "sessions.hint2": "Advice: /compact from {compact}%, strong warning from {warn}%.",
+  "sessions.assumedShort": "Window assumed {window} tokens (unverified)",
+  "sessions.state.busy": "Busy",
+  "sessions.state.idle": "Waiting",
+  "sessions.state.closed": "Closed",
+  "pill.ok": "OK",
+  "pill.compact": "Compact soon",
+  "pill.warn": "Strong warning",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -432,6 +445,19 @@ const vi: Record<StringKey, string> = {
   "settings.idle.cooldownMinutes": "Giãn cách",
   "settings.idle.cooldownMinutes.desc": "Thời gian tối thiểu giữa hai lần cảnh báo cùng một phiên (ngữ cảnh còn phải tăng thêm khoảng 5 điểm).",
   "unit.min": "phút",
+  "sessions.open": "Phiên đang mở ({n})",
+  "sessions.showClosed": "Hiện cả phiên đã đóng",
+  "sessions.closedGroup": "Đã đóng ({n})",
+  "sessions.emptyOpen": "Không có phiên nào đang mở",
+  "sessions.emptyHint": "Mở Claude Code trong một repo, phiên sẽ hiện ở đây.",
+  "sessions.hint2": "Khuyến nghị: /compact từ {compact}%, cảnh báo mạnh từ {warn}%.",
+  "sessions.assumedShort": "Cửa sổ giả định {window} token (chưa xác nhận)",
+  "sessions.state.busy": "Đang bận",
+  "sessions.state.idle": "Đang chờ",
+  "sessions.state.closed": "Đã đóng",
+  "pill.ok": "Ổn",
+  "pill.compact": "Nên compact",
+  "pill.warn": "Cảnh báo mạnh",
 };
 
 export const DICTIONARIES: Record<Lang, Record<StringKey, string>> = { en, vi };

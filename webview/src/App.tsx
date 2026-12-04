@@ -13,11 +13,11 @@ import type {
 } from "../../src/shared/protocol";
 import { type Lang, type StringKey, sessionLabel, t as tr } from "../../src/i18n/strings";
 import { describeUpdateError } from "../../src/i18n/updateError";
-import { idleBadgeMinutes } from "../../src/shared/idle";
+import { Sessions } from "./Sessions";
 import { GearIcon, SettingsPage } from "./Settings";
 import { adviceFor, fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "./format";
 
-declare function acquireVsCodeApi(): { postMessage(m: WebviewToHost): void };
+declare function acquireVsCodeApi(): { postMessage(m: WebviewToHost): void; getState?(): unknown; setState?(s: unknown): void };
 const vscode = acquireVsCodeApi();
 const post = (m: WebviewToHost) => vscode.postMessage(m);
 
@@ -26,13 +26,16 @@ type P = { lang: Lang; t: T };
 
 const shortId = (id: string) => id.slice(0, 8);
 const sumTokens = (t: Tokens) => t.input + t.output + t.cacheRead + t.cacheWrite;
-const statusText = (status: string, t: T): string =>
-  status === "running" ? t("ext.status.running") : status === "ended" ? t("ext.status.ended") : status || "-";
 
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [cpu, setCpu] = useState<number[]>([]);
   const [page, setPage] = useState<"main" | "settings">("main");
+  const [showClosed, setShowClosed] = useState<boolean>(() => (vscode.getState?.() as { showClosed?: boolean } | undefined)?.showClosed === true);
+  const toggleClosed = (v: boolean) => {
+    setShowClosed(v);
+    vscode.setState?.({ ...((vscode.getState?.() as object | undefined) ?? {}), showClosed: v });
+  };
 
   useEffect(() => {
     const onMsg = (e: MessageEvent<HostToWebview>) => {
@@ -79,7 +82,17 @@ export function App() {
       </header>
       <Overview snap={snap} lang={lang} t={t} />
       <Repos rows={snap.repos} lang={lang} t={t} />
-      <Sessions rows={snap.sessions} thresholds={snap.thresholds} now={snap.generatedAt} idleMin={snap.idleMinutes} lang={lang} t={t} />
+      <Sessions
+        rows={snap.sessions}
+        thresholds={snap.thresholds}
+        now={snap.generatedAt}
+        idleMin={snap.idleMinutes}
+        lang={lang}
+        t={t}
+        showClosed={showClosed}
+        onToggleClosed={toggleClosed}
+        onOpenSettings={() => setPage("settings")}
+      />
       <Agents rows={snap.agents} now={snap.generatedAt} lang={lang} t={t} />
       <Hardware hw={snap.hardware} cpu={cpu} lang={lang} t={t} />
       <Capacity state={snap.capacity} lang={lang} t={t} />
@@ -160,72 +173,6 @@ function Repos({ rows, lang, t }: { rows: RepoRow[] } & P) {
             ))}
           </tbody>
         </table>
-      )}
-    </section>
-  );
-}
-
-function IdleBadge({ s, now, min, t }: { s: SessionRow; now: number; min: number; t: T }) {
-  const n = idleBadgeMinutes(s, now, min);
-  return n > 0 ? <span className="badge-idle">{t("sessions.idle", { n })}</span> : null;
-}
-
-function Sessions({
-  rows,
-  thresholds,
-  now,
-  idleMin,
-  lang,
-  t,
-}: { rows: SessionRow[]; thresholds: Snapshot["thresholds"]; now: number; idleMin: number } & P) {
-  return (
-    <section>
-      <h2>{t("sessions.title")}</h2>
-      <p className="muted small">{t("sessions.hint", { compact: thresholds.compact, warn: thresholds.warn })}</p>
-      {rows.length === 0 ? (
-        <p className="muted">{t("sessions.empty")}</p>
-      ) : (
-        <ul className="list">
-          {rows.map((s) => (
-            <li key={s.sessionId}>
-              <div className="row between">
-                <span>
-                  <span className={`dot ${s.alive ? "on" : "off"}`} /> {sessionLabel(s.sessionId, s.title)} · {s.repo}
-                </span>
-                <span className="muted small">
-                  {statusText(s.status, t)} · {fmtAgo(s.lastActivity, now, lang)}
-                  <IdleBadge s={s} now={now} min={idleMin} t={t} />
-                </span>
-              </div>
-              <div className="row between small muted">
-                <span>{s.model || "-"}</span>
-                <span>{fmtUSD(s.costUSD, s.costEstimated, lang)}</span>
-              </div>
-              {!s.context && <div className="small muted">{t("sessions.noContext")}</div>}
-              {s.context && (
-                <div
-                  title={t("sessions.contextTip", {
-                    used: fmtNum(s.context.used, lang),
-                    window: fmtNum(s.context.window, lang),
-                  })}
-                >
-                  <div className="bar">
-                    <div className={`fill ${s.context.level}`} style={{ width: `${Math.min(100, s.context.percent)}%` }} />
-                  </div>
-                  <div className="small">
-                    {t("sessions.context")} {fmtNum(s.context.percent, lang)}%{" "}
-                    <strong className={`advice ${s.context.level}`}>{adviceFor(s.context.level, lang)}</strong>
-                  </div>
-                  {s.context.windowAssumed && (
-                    <div className="small muted">
-                      {t("sessions.windowAssumed", { window: fmtNum(s.context.window, lang) })}
-                    </div>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
       )}
     </section>
   );
