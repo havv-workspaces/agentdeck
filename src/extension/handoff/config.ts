@@ -17,6 +17,8 @@ export const HANDOFF_DEFAULTS: HandoffValues = {
   autoAt: 85,
   contextWindow: 1000000,
   maxChain: 3,
+  archiveAfterDays: 30,
+  maxHandoffTokens: 3000,
   continue: false,
   continueMode: "headless",
   handoffDir: GLOBAL_DEFAULT_DIR,
@@ -29,7 +31,7 @@ const KEYS = Object.keys(HANDOFF_DEFAULTS) as (keyof HandoffValues)[];
 const isKey = (k: string): k is keyof HandoffValues => (KEYS as string[]).includes(k);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-export type ErrorCode = "enum" | "pct" | "order" | "bool" | "maxChain" | "contextWindow" | "handoffDir" | "json" | "scope" | "write" | "unknown";
+export type ErrorCode = "enum" | "pct" | "order" | "bool" | "maxChain" | "int" | "contextWindow" | "handoffDir" | "json" | "scope" | "write" | "unknown";
 export interface FieldError {
   field: string;
   code: ErrorCode;
@@ -57,6 +59,10 @@ function checkKey(k: keyof HandoffValues, v: unknown): { ok: true; value: unknow
       return typeof v === "boolean" ? { ok: true, value: v } : { ok: false, code: "bool" };
     case "maxChain":
       return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 20 ? { ok: true, value: v } : { ok: false, code: "maxChain" };
+    case "archiveAfterDays":
+      return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 3650 ? { ok: true, value: v } : { ok: false, code: "int" };
+    case "maxHandoffTokens":
+      return typeof v === "number" && Number.isInteger(v) && v >= 500 && v <= 50000 ? { ok: true, value: v } : { ok: false, code: "int" };
     case "contextWindow":
       if (okWin(v)) return { ok: true, value: v };
       if (isObj(v) && Object.keys(v).length > 0 && Object.keys(v).length <= 50 && Object.entries(v).every(([m, n]) => m.trim() && m.length <= 64 && okWin(n)))

@@ -132,6 +132,10 @@ export interface HandoffValues {
   autoAt: number;
   contextWindow: number | Record<string, number>;
   maxChain: number;
+  /** prune lists done handoffs older than this many days as archive candidates (plugin 0.2.0+) */
+  archiveAfterDays: number;
+  /** estimated token budget for one handoff file (plugin 0.2.0+) */
+  maxHandoffTokens: number;
   continue: boolean;
   /** how continue:true opens the next session (plugin 0.1.2+) */
   continueMode: "headless" | "terminal";

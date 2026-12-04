@@ -51,6 +51,13 @@ describe("handoff config validation (mirrors the plugin rules)", () => {
     expect(bad("remindAt", Number.NaN)).toEqual(["pct"]);
     expect(bad("continue", "yes")).toEqual(["bool"]);
     expect(bad("continueMode", "window")).toEqual(["enum"]);
+    expect(bad("archiveAfterDays", 0)).toEqual(["int"]);
+    expect(bad("archiveAfterDays", 3651)).toEqual(["int"]);
+    expect(bad("archiveAfterDays", 1.5)).toEqual(["int"]);
+    expect(bad("maxHandoffTokens", 499)).toEqual(["int"]);
+    expect(bad("maxHandoffTokens", 50001)).toEqual(["int"]);
+    expect(bad("maxHandoffTokens", "3000")).toEqual(["int"]);
+    expect(validateIncoming({ archiveAfterDays: 3650, maxHandoffTokens: 500 }).errors).toEqual([]);
     expect(bad("maxChain", 0)).toEqual(["maxChain"]);
     expect(bad("maxChain", 21)).toEqual(["maxChain"]);
     expect(bad("maxChain", 2.5)).toEqual(["maxChain"]);
@@ -96,6 +103,22 @@ describe("saveScope: three scopes, atomic, keeps unknown keys", () => {
     const r = await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS, mode: "remind", remindAt: 70, maxChain: 5 }, e);
     expect(r.ok).toBe(true);
     expect(JSON.parse(await readFile(f, "utf8"))).toEqual({ futureKey: { a: 1 }, mode: "remind", remindAt: 70, maxChain: 5 });
+  });
+
+  it("archiveAfterDays / maxHandoffTokens: defaults not written, changes written, unknown keys kept", async () => {
+    const e = await env();
+    const f = join(e.home, "session-handoff.json");
+    await writeFile(f, JSON.stringify({ futureKey: 1 }));
+    expect(HANDOFF_DEFAULTS).toMatchObject({ archiveAfterDays: 30, maxHandoffTokens: 3000 });
+    expect((await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS }, e)).ok).toBe(true);
+    expect(JSON.parse(await readFile(f, "utf8"))).toEqual({ futureKey: 1 });
+    expect((await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS, archiveAfterDays: 90, maxHandoffTokens: 8000 }, e)).ok).toBe(true);
+    expect(JSON.parse(await readFile(f, "utf8"))).toEqual({ futureKey: 1, archiveAfterDays: 90, maxHandoffTokens: 8000 });
+    // a key already in the file is kept even when set back to the default
+    expect((await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS, archiveAfterDays: 30 }, e)).ok).toBe(true);
+    expect(JSON.parse(await readFile(f, "utf8"))).toMatchObject({ archiveAfterDays: 30, maxHandoffTokens: 3000 }); // present keys follow the form
+    const bad = await saveScope({ kind: "user" }, { ...HANDOFF_DEFAULTS, archiveAfterDays: 0 }, e);
+    expect(bad).toEqual({ ok: false, errors: [{ field: "archiveAfterDays", code: "int" }] });
   });
 
   it("continueMode is written only when it differs from the default, other keys kept", async () => {

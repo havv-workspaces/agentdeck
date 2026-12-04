@@ -510,6 +510,13 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
               onPick={(language) => up({ language })}
             />
           </Field>
+          <h3 className="subhead">{t("ho.hygiene")}</h3>
+          <Field label={t("ho.archiveAfterDays")} desc={t("ho.archiveAfterDays.desc")} htmlFor={id("archive")} error={errOf("archiveAfterDays")}>
+            <NumInput id={id("archive")} value={form.archiveAfterDays} min={1} max={3650} unit={t("unit.days")} onChange={(archiveAfterDays) => up({ archiveAfterDays })} />
+          </Field>
+          <Field label={t("ho.maxHandoffTokens")} desc={t("ho.maxHandoffTokens.desc")} htmlFor={id("budget")} error={errOf("maxHandoffTokens")}>
+            <NumInput id={id("budget")} value={form.maxHandoffTokens} min={500} max={50000} unit={t("unit.tokens")} onChange={(maxHandoffTokens) => up({ maxHandoffTokens })} />
+          </Field>
           <Field label={t("ho.contextWindow")} desc={t("ho.contextWindow.desc")} wide error={errOf("contextWindow") ?? (tableOk ? undefined : t("err.contextWindow"))}>
             <Seg
               label={t("ho.contextWindow")}

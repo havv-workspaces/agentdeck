@@ -230,6 +230,13 @@ const en = {
   "pill.ok": "OK",
   "pill.compact": "Compact soon",
   "pill.warn": "Strong warning",
+  "ho.hygiene": "Memory hygiene",
+  "ho.archiveAfterDays": "Archive after",
+  "ho.archiveAfterDays.desc": "Days after a finished handoff when the prune command lists it as an archive candidate. It only archives into archive/, never deletes, and the plugin never runs prune by itself.",
+  "ho.maxHandoffTokens": "Handoff token budget",
+  "ho.maxHandoffTokens.desc": "Estimated tokens allowed for one handoff. Above it, /session-handoff:handoff-status warns and suggests folding it.",
+  "unit.days": "days",
+  "err.int": "must be a whole number in the allowed range",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -458,6 +465,13 @@ const vi: Record<StringKey, string> = {
   "pill.ok": "Ổn",
   "pill.compact": "Nên compact",
   "pill.warn": "Cảnh báo mạnh",
+  "ho.hygiene": "Bộ nhớ / vệ sinh",
+  "ho.archiveAfterDays": "Lưu trữ sau",
+  "ho.archiveAfterDays.desc": "Số ngày sau khi một handoff đã xong thì lệnh prune coi là ứng viên lưu trữ. Chỉ lưu trữ vào archive/, không bao giờ xoá, và plugin không tự chạy prune.",
+  "ho.maxHandoffTokens": "Ngân sách token cho một handoff",
+  "ho.maxHandoffTokens.desc": "Số token ước lượng cho phép của một handoff. Vượt thì /session-handoff:handoff-status cảnh báo và gợi ý gập lại.",
+  "unit.days": "ngày",
+  "err.int": "phải là số nguyên trong khoảng cho phép",
 };
 
 export const DICTIONARIES: Record<Lang, Record<StringKey, string>> = { en, vi };

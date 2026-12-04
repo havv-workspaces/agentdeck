@@ -29,6 +29,8 @@ export interface HandoffForm {
   remindAt: string;
   autoAt: string;
   maxChain: string;
+  archiveAfterDays: string;
+  maxHandoffTokens: string;
   continue: boolean;
   continueMode: HandoffValues["continueMode"];
   handoffDir: string;
@@ -47,6 +49,8 @@ export function formFromValues(v: HandoffValues): HandoffForm {
     remindAt: String(v.remindAt),
     autoAt: String(v.autoAt),
     maxChain: String(v.maxChain),
+    archiveAfterDays: String(v.archiveAfterDays),
+    maxHandoffTokens: String(v.maxHandoffTokens),
     continue: v.continue,
     continueMode: v.continueMode,
     handoffDir: v.handoffDir,
@@ -68,6 +72,8 @@ export function payloadFromForm(f: HandoffForm): Record<string, unknown> {
     autoAt: Number(f.autoAt),
     contextWindow: cw,
     maxChain: Number(f.maxChain),
+    archiveAfterDays: Number(f.archiveAfterDays),
+    maxHandoffTokens: Number(f.maxHandoffTokens),
     continue: f.continue,
     continueMode: f.continueMode,
     handoffDir: f.handoffDir,
