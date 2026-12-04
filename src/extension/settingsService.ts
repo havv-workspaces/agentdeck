@@ -36,6 +36,7 @@ export function parseScope(raw: unknown): HandoffScope | null {
   return null;
 }
 
+const intIn = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const okWindow = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && Number.isInteger(n) && n >= 1000 && n <= 1e9;
 
 /** Validates a VS Code setting write; returns the value to store or undefined when invalid. */
@@ -61,6 +62,15 @@ export function validateSetting(key: unknown, value: unknown): { ok: true; key: 
       const pct = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 100;
       return pct(compact) && pct(warn) && compact < warn ? { ok: true, key, value: { compact, warn } } : { ok: false };
     }
+    case "idleWarning.enabled":
+      return typeof value === "boolean" ? { ok: true, key, value } : { ok: false };
+    case "idleWarning.idleMinutes":
+      return intIn(value, 1, 1440) ? { ok: true, key, value } : { ok: false };
+    case "idleWarning.threshold":
+      return value === 0 || intIn(value, 1, 100) ? { ok: true, key, value } : { ok: false };
+    case "idleWarning.recentMinutes":
+    case "idleWarning.cooldownMinutes":
+      return intIn(value, 1, 10080) ? { ok: true, key, value } : { ok: false };
     default:
       return { ok: false };
   }

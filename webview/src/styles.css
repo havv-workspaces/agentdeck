@@ -58,6 +58,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
 .page-head h1 { font-size: 1.15em; margin: 0; font-weight: 600; }
 .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.badge-idle { margin-left: 6px; padding: 0 6px; border: 1px solid var(--vscode-editorWarning-foreground, #cca700); color: var(--vscode-editorWarning-foreground, #cca700); border-radius: 8px; font-size: 0.9em; white-space: nowrap; }
 .update-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 12px 0 0; }
 .update-line > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .update-line > button { white-space: nowrap; }

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useState } from "react";
 import type { StringKey } from "../../src/i18n/strings";
 import { GLOBAL_DEFAULT_DIR, isGlobalDir } from "../../src/shared/handoffDir";
-import type { HandoffScope, HandoffState, HostToWebview, Snapshot, WebviewToHost } from "../../src/shared/protocol";
+import type { HandoffScope, HandoffState, HostToWebview, SettingKey, Snapshot, WebviewToHost } from "../../src/shared/protocol";
 import { type HandoffForm, type WindowRow, formFromValues, payloadFromForm, recordToRows, rowsToRecord } from "./settingsModel";
 
 type T = (key: StringKey, vars?: Record<string, string | number>) => string;
@@ -84,9 +84,9 @@ function Field({ label, desc, error, wide, children, htmlFor }: { label: string;
   );
 }
 
-const NumInput = ({ id, value, onChange, unit, min, max, ariaLabel }: { id?: string; value: string; onChange: (v: string) => void; unit: string; min?: number; max?: number; ariaLabel?: string }) => (
+const NumInput = ({ id, value, onChange, unit, min, max, ariaLabel, onBlur, onEnter }: { id?: string; value: string; onChange: (v: string) => void; unit: string; min?: number; max?: number; ariaLabel?: string; onBlur?: () => void; onEnter?: () => void }) => (
   <span className="num-in">
-    <input id={id} type="number" inputMode="numeric" min={min} max={max} value={value} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)} />
+    <input id={id} type="number" inputMode="numeric" min={min} max={max} value={value} aria-label={ariaLabel} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} onKeyDown={(e) => e.key === "Enter" && onEnter?.()} />
     <span className="unit">{unit}</span>
   </span>
 );
@@ -155,6 +155,7 @@ export function SettingsPage({ snap, t, post, onBack }: Props) {
       </header>
       <General snap={snap} t={t} post={post} />
       <ContextCard snap={snap} t={t} post={post} />
+      <IdleCard snap={snap} t={t} post={post} />
       <HandoffCard h={h} t={t} post={post} />
       <PluginCard h={h} t={t} post={post} />
       <SaveBar h={h} t={t} post={post} />
@@ -259,6 +260,58 @@ function ContextCard({ snap, t, post }: Omit<Props, "onBack">) {
         </span>
       </div>
     </Card>
+  );
+}
+
+function IdleCard({ snap, t, post }: Omit<Props, "onBack">) {
+  const s = snap.idleSettings;
+  const set = (key: SettingKey, value: unknown) => post({ type: "setSetting", key, value });
+  const num = (key: SettingKey, label: StringKey, desc: StringKey, value: number, min: number, max: number, unit: string) => (
+    <IdleNum key={key} label={t(label)} desc={t(desc)} value={value} min={min} max={max} unit={unit} onCommit={(v) => set(key, v)} />
+  );
+  return (
+    <Card title={t("settings.idle")}>
+      <p className="desc note">{t("settings.idle.note")}</p>
+      <label className="check">
+        <input type="checkbox" checked={s.enabled} onChange={(e) => set("idleWarning.enabled", e.target.checked)} />
+        <span>
+          <span className="field-label">{t("settings.idle.enabled")}</span>
+        </span>
+      </label>
+      <div className={s.enabled ? "" : "dim"}>
+        {num("idleWarning.idleMinutes", "settings.idle.idleMinutes", "settings.idle.idleMinutes.desc", s.idleMinutes, 1, 1440, t("unit.min"))}
+        {num("idleWarning.threshold", "settings.idle.threshold", "settings.idle.threshold.desc", s.threshold, 0, 100, "%")}
+        {num("idleWarning.recentMinutes", "settings.idle.recentMinutes", "settings.idle.recentMinutes.desc", s.recentMinutes, 1, 10080, t("unit.min"))}
+        {num("idleWarning.cooldownMinutes", "settings.idle.cooldownMinutes", "settings.idle.cooldownMinutes.desc", s.cooldownMinutes, 1, 10080, t("unit.min"))}
+      </div>
+    </Card>
+  );
+}
+
+/** Number field that writes on blur/Enter (not on every keystroke); invalid input reverts. */
+function IdleNum({ label, desc, value, min, max, unit, onCommit }: { label: string; desc: string; value: number; min: number; max: number; unit: string; onCommit: (v: number) => void }) {
+  const id = useId();
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  const commit = () => {
+    const n = Number(text);
+    if (Number.isInteger(n) && n >= min && n <= max) {
+      if (n !== value) onCommit(n);
+    } else setText(String(value));
+  };
+  return (
+    <Field label={label} desc={desc} htmlFor={id}>
+      <NumInput
+        id={id}
+        value={text}
+        min={min}
+        max={max}
+        unit={unit}
+        onChange={setText}
+        onBlur={commit}
+        onEnter={commit}
+      />
+    </Field>
   );
 }
 

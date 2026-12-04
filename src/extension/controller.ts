@@ -1,7 +1,9 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
-import { type Lang, parseLangSetting, resolveLang } from "../i18n/strings";
+import { type Lang, parseLangSetting, resolveLang, sessionLabel, t } from "../i18n/strings";
+import { type Candidate, HANDOFF_COMMAND, IdleMonitor, normalizeIdleSettings } from "./idleWarning";
+import { effectiveHandoffConfig, recentHandoff, resolveHandoffDir } from "./handoff/resolver";
 import type { CapacityState, HostToWebview, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
 import { normalizeMode } from "./updater/core";
 import { claudeHomeDir } from "./handoff/config";
@@ -21,6 +23,7 @@ interface Target {
 
 const SETTINGS_TYPES = new Set(["setSetting", "hoLoad", "hoSave", "hoPickDir", "copyInstall", "checkUpdate", "setToken"]);
 const SAMPLE_MS = 2000;
+const IDLE_TICK_MS = 60_000;
 const CAPACITY_REFRESH_MS = 5000;
 
 export class Controller implements vscode.Disposable {
@@ -34,9 +37,33 @@ export class Controller implements vscode.Disposable {
   private capacity: CapacityState = { kind: "hidden" };
   private capacityAt = 0;
   private timer: NodeJS.Timeout | undefined;
+  private idleTimer: NodeJS.Timeout | undefined;
+  private readonly idle: IdleMonitor;
   private readonly subs: vscode.Disposable[] = [];
 
   constructor(private readonly ctx: vscode.ExtensionContext) {
+    this.idle = new IdleMonitor({
+      now: () => Date.now(),
+      settings: () => this.idleSettings(),
+      pluginConfig: (cwd) => effectiveHandoffConfig(cwd, claudeHomeDir()),
+      resolveDir: (cwd, cfg) => resolveHandoffDir(cwd, cfg),
+      recent: recentHandoff,
+      show: async (req) => {
+        const lang = this.lang();
+        const open = t(lang, "idle.btn.open");
+        const copy = t(lang, "idle.btn.copy");
+        const ignore = t(lang, "idle.btn.ignore");
+        const msg =
+          t(lang, "idle.msg", { label: req.label, percent: req.percent, min: req.idleMin }) +
+          (req.unknownDir ? " " + t(lang, "idle.msg.unknownDir") : "");
+        const pick = await vscode.window.showInformationMessage(msg, open, copy, ignore);
+        return pick === open ? "open" : pick === copy ? "copy" : pick === ignore ? "ignore" : undefined;
+      },
+      onChoice: (choice) => {
+        if (choice === "open") void vscode.commands.executeCommand("agentdeck.openPanel");
+        else if (choice === "copy") void vscode.env.clipboard.writeText(HANDOFF_COMMAND);
+      },
+    });
     this.subs.push(
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration("agentdeck")) void this.configure().then(() => this.post());
@@ -49,6 +76,40 @@ export class Controller implements vscode.Disposable {
     this.timer = setInterval(() => {
       if (this.anyVisible()) void this.post();
     }, SAMPLE_MS);
+    this.idleTimer = setInterval(() => void this.idleTick(), IDLE_TICK_MS);
+  }
+
+  private idleSettings() {
+    const g = (n: string) => vscode.workspace.getConfiguration("agentdeck.idleWarning").get(n);
+    return normalizeIdleSettings({
+      enabled: g("enabled"),
+      idleMinutes: g("idleMinutes"),
+      threshold: g("threshold"),
+      recentMinutes: g("recentMinutes"),
+      cooldownMinutes: g("cooldownMinutes"),
+    });
+  }
+
+  /** Once a minute (also when no view is open): look for idle sessions with high context and no recent handoff. */
+  private async idleTick(): Promise<void> {
+    if (!this.idleSettings().enabled) return;
+    try {
+      await this.scanner.scan();
+      const snap = await this.build();
+      const files = new Map(this.scanner.sessionFiles.map((f) => [f.sessionId, f.cwd]));
+      const sessions: Candidate[] = snap.sessions.map((s) => ({
+        sessionId: s.sessionId,
+        alive: s.alive,
+        status: s.status,
+        lastActivity: s.lastActivity,
+        percent: s.context ? s.context.percent : null,
+        label: sessionLabel(s.sessionId, s.title),
+        cwd: this.scanner.store.sessions.get(s.sessionId)?.cwd || files.get(s.sessionId) || "",
+      }));
+      await this.idle.check(sessions);
+    } catch {
+      // never let the warning loop throw; it is best-effort
+    }
   }
 
   /** Writes agentdeck.language to user settings; the config listener re-posts the snapshot. */
@@ -117,8 +178,9 @@ export class Controller implements vscode.Disposable {
       workspaceRoot: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
       repos: this.repoPaths,
       updateSetting: async (key, value) => {
-        const [section, name] = key === "update.mode" ? ["agentdeck.update", "mode"] : ["agentdeck", key];
-        await vscode.workspace.getConfiguration(section).update(name!, value, vscode.ConfigurationTarget.Global);
+        const dot = key.indexOf(".");
+        const [section, name] = dot < 0 ? ["agentdeck", key] : [`agentdeck.${key.slice(0, dot)}`, key.slice(dot + 1)];
+        await vscode.workspace.getConfiguration(section).update(name, value, vscode.ConfigurationTarget.Global);
       },
       pickFolder: async (defaultDir) => {
         const r = await vscode.window.showOpenDialog({
@@ -166,6 +228,7 @@ export class Controller implements vscode.Disposable {
       capacity: (running) => withAgentWarning(capacity, running, this.lang()),
       lang: this.lang(),
       langSetting: parseLangSetting(cfg.get("language")) ?? "auto",
+      idle: this.idleSettings(),
       update: { ...this.updateStatus, mode: normalizeMode(vscode.workspace.getConfiguration("agentdeck.update").get("mode")) },
       isAlive: pidAlive,
       now: Date.now(),
@@ -181,6 +244,7 @@ export class Controller implements vscode.Disposable {
 
   dispose(): void {
     if (this.timer) clearInterval(this.timer);
+    if (this.idleTimer) clearInterval(this.idleTimer);
     this.watch?.dispose();
     for (const s of this.subs) s.dispose();
   }

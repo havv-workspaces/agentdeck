@@ -142,6 +142,22 @@ Thông báo lỗi updater (`src/i18n/updateError.ts`): 404 = token không truy c
 
 Trạng thái plugin: chỉ đọc khoá `session-handoff@*` và `version` trong `installed_plugins.json`.
 
+## 12e. Cảnh báo phiên rảnh
+
+Mục tiêu: nhắc user chạy handoff khi một phiên đang sống ở ngữ cảnh cao, đã rảnh và chưa có handoff gần đây. KHÔNG gọi mạng, KHÔNG tốn lượt dùng, KHÔNG chạy `claude`; chỉ `vscode.window.showInformationMessage`.
+
+Mã: `src/shared/idle.ts` (bận/rảnh, dùng chung webview), `src/extension/idleWarning.ts` (quyết định thuần + `IdleMonitor` với effect truyền vào, test bằng đồng hồ giả), `src/extension/handoff/resolver.ts` (resolver thư mục handoff + cấu hình hiệu lực), nối vào `Controller` (timer 60 giây, chạy cả khi không mở view).
+
+Cách xác định RẢNH: phiên còn sống (pid), `status` trong `sessions/*.json` KHÔNG thuộc tập bận (`busy`, `working`, `running`, `thinking`, `processing`, `generating`, `streaming`), và số phút kể từ hoạt động gần nhất >= `idleMinutes` (mặc định 15). Hoạt động gần nhất = max(`updatedAt`, `statusUpdatedAt` của file phiên, dấu thời gian bản ghi assistant mới nhất trong transcript). Giả định CHƯA kiểm chứng: trên máy mới thấy `status = "busy"`; tên trạng thái rảnh (vd "idle", "waiting") và các tên bận khác trong tập trên là đoán; giá trị lạ được coi là không bận, nên một phiên bận với tên lạ vẫn bị coi rảnh nếu không có hoạt động quá `idleMinutes`.
+
+Điều kiện nhắc (đủ hết): bật (`enabled`), rảnh như trên, % ngữ cảnh >= ngưỡng, chưa có handoff gần đây, qua bộ chống làm phiền. Ngưỡng: `agentdeck.idleWarning.threshold` (1-100) nếu đặt, nếu 0 thì `remindAt` hiệu lực của plugin session-handoff cho phiên đó (mặc định 70). Cấu hình hiệu lực: mặc định < `<claude home>/session-handoff.json` < `<repo gốc>/.claude/session-handoff.json` < `<submodule>/.claude/session-handoff.json` (khoá hợp lệ mới nhận; `remindAt >= autoAt` thì cả hai về 70/85, như plugin).
+
+Handoff gần đây: thư mục handoff của phiên theo luật `scripts/lib/paths.ts` của plugin (commit fb6a444): `~`/tuyệt đối = toàn cục `<dir>/<projectSlug>/` (slug = đường dẫn submodule so với repo gốc, ký tự ngoài `[A-Za-z0-9._-]` thành `-`; không phải submodule thì tên thư mục repo; `perSubmodule` bị bỏ qua); tương đối = `<repo gốc>/<dir>`, hoặc `<submodule>/<dir>` khi `perSubmodule` và phiên ở trong submodule (submodule = repo con được liệt kê trong `.gitmodules` của repo cha). "Gần đây" = có file `.md` (gồm `INDEX.md`, trừ `_shared.md`) với mtime trong `recentMinutes` (60). CHỈ đọc tên file và mtime. Không xác định được (phiên không có cwd, lỗi đọc cấu hình) thì vẫn nhắc, ghi chú "không xác định được nơi lưu handoff".
+
+Chống làm phiền: tối đa một thông báo cùng lúc; cooldown theo phiên `cooldownMinutes` (60) VÀ % phải tăng ít nhất 5 điểm so với lần nhắc trước; "Bỏ qua phiên này" nhớ đến khi phiên không còn sống (bộ nhớ bị dọn khi phiên kết thúc). Nút: Mở AgentDeck (`agentdeck.openPanel`), Sao chép `/session-handoff:handoff`, Bỏ qua phiên này.
+
+Riêng tư: nội dung thông báo gồm nhãn `Tên (id8)` (có thể là `ai-title`, hiển thị cục bộ như ở webview), %, số phút; không có nội dung handoff/hội thoại, không log. Webview: huy hiệu "rảnh N phút" cạnh trạng thái phiên (cùng quy tắc, dùng `idleMinutes` trong snapshot, 0 khi tắt). Settings: `agentdeck.idleWarning.{enabled,idleMinutes,threshold,recentMinutes,cooldownMinutes}` (cũng chỉnh ở trang Cài đặt, khối "Cảnh báo phiên rảnh").
+
 ## 13. Cần user xác nhận
 
 1. Whitelist `sessions/*.json` và `subagents/*.meta.json` (mục 4).

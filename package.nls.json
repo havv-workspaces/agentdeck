@@ -22,5 +22,10 @@
   "cmd.enableAutoUpdate": "AgentDeck: Enable Auto-update",
   "cmd.disableAutoUpdate": "AgentDeck: Disable Auto-update",
   "cmd.setLanguage": "AgentDeck: Language / Ngôn ngữ",
-  "cmd.checkUpdateNow": "AgentDeck: Check for Updates Now"
+  "cmd.checkUpdateNow": "AgentDeck: Check for Updates Now",
+  "setting.idleWarning.enabled": "Warn (VS Code notification) about idle sessions with high context usage and no recent handoff. Local only: no network, no tokens spent, never runs claude.",
+  "setting.idleWarning.idleMinutes": "Minutes a live session must be idle before the warning (1-1440).",
+  "setting.idleWarning.threshold": "Context percent (1-100) from which to warn. 0 = use remindAt of the session-handoff plugin (default 70).",
+  "setting.idleWarning.recentMinutes": "A handoff newer than this many minutes counts as recent (no warning).",
+  "setting.idleWarning.cooldownMinutes": "Minimum minutes between two warnings for the same session (it also needs about 5 points more context)."
 }

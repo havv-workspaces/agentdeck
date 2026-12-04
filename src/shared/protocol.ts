@@ -164,13 +164,26 @@ export interface HandoffState {
 }
 
 /** Settings writable from the webview (VS Code settings, Global). */
-export type SettingKey = "language" | "update.mode" | "contextWindows" | "contextThresholds";
+export type SettingKey =
+  | "language"
+  | "update.mode"
+  | "contextWindows"
+  | "contextThresholds"
+  | "idleWarning.enabled"
+  | "idleWarning.idleMinutes"
+  | "idleWarning.threshold"
+  | "idleWarning.recentMinutes"
+  | "idleWarning.cooldownMinutes";
 
 export interface Snapshot {
   /** resolved UI language (setting agentdeck.language + VS Code language) */
   lang: Lang;
   /** raw agentdeck.language (auto|vi|en) */
   langSetting: LangSetting;
+  /** minutes of inactivity after which a live session shows the "idle" badge; 0 = idle warning disabled */
+  idleMinutes: number;
+  /** effective agentdeck.idleWarning.* (for the Settings page) */
+  idleSettings: { enabled: boolean; idleMinutes: number; threshold: number; recentMinutes: number; cooldownMinutes: number };
   /** effective agentdeck.contextWindows (default entry included) */
   windows: Record<string, number>;
   update: UpdateStatus;

@@ -98,6 +98,37 @@
           "minimum": 1,
           "description": "%setting.update.intervalHours%"
         },
+        "agentdeck.idleWarning.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.idleWarning.enabled%"
+        },
+        "agentdeck.idleWarning.idleMinutes": {
+          "type": "number",
+          "default": 15,
+          "minimum": 1,
+          "maximum": 1440,
+          "description": "%setting.idleWarning.idleMinutes%"
+        },
+        "agentdeck.idleWarning.threshold": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 100,
+          "description": "%setting.idleWarning.threshold%"
+        },
+        "agentdeck.idleWarning.recentMinutes": {
+          "type": "number",
+          "default": 60,
+          "minimum": 1,
+          "description": "%setting.idleWarning.recentMinutes%"
+        },
+        "agentdeck.idleWarning.cooldownMinutes": {
+          "type": "number",
+          "default": 60,
+          "minimum": 1,
+          "description": "%setting.idleWarning.cooldownMinutes%"
+        },
         "agentdeck.claudeDir": {
           "type": "string",
           "default": "",

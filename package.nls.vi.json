@@ -22,5 +22,10 @@
   "cmd.enableAutoUpdate": "AgentDeck: Bật tự cập nhật",
   "cmd.disableAutoUpdate": "AgentDeck: Tắt tự cập nhật",
   "cmd.setLanguage": "AgentDeck: Language / Ngôn ngữ",
-  "cmd.checkUpdateNow": "AgentDeck: Kiểm tra cập nhật ngay"
+  "cmd.checkUpdateNow": "AgentDeck: Kiểm tra cập nhật ngay",
+  "setting.idleWarning.enabled": "Cảnh báo (thông báo VS Code) khi phiên rảnh, ngữ cảnh cao và chưa có handoff gần đây. Chạy cục bộ: không gọi mạng, không tốn lượt dùng, không chạy claude.",
+  "setting.idleWarning.idleMinutes": "Số phút phiên đang sống phải rảnh trước khi cảnh báo (1-1440).",
+  "setting.idleWarning.threshold": "% ngữ cảnh (1-100) bắt đầu cảnh báo. 0 = theo remindAt của plugin session-handoff (mặc định 70).",
+  "setting.idleWarning.recentMinutes": "Handoff mới hơn số phút này được coi là gần đây (không cảnh báo).",
+  "setting.idleWarning.cooldownMinutes": "Số phút tối thiểu giữa hai lần cảnh báo cho cùng một phiên (còn cần ngữ cảnh tăng thêm khoảng 5 điểm %)."
 }

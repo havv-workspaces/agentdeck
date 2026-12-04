@@ -13,6 +13,7 @@ import type {
 } from "../../src/shared/protocol";
 import { type Lang, type StringKey, sessionLabel, t as tr } from "../../src/i18n/strings";
 import { describeUpdateError } from "../../src/i18n/updateError";
+import { idleBadgeMinutes } from "../../src/shared/idle";
 import { GearIcon, SettingsPage } from "./Settings";
 import { adviceFor, fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "./format";
 
@@ -78,7 +79,7 @@ export function App() {
       </header>
       <Overview snap={snap} lang={lang} t={t} />
       <Repos rows={snap.repos} lang={lang} t={t} />
-      <Sessions rows={snap.sessions} thresholds={snap.thresholds} now={snap.generatedAt} lang={lang} t={t} />
+      <Sessions rows={snap.sessions} thresholds={snap.thresholds} now={snap.generatedAt} idleMin={snap.idleMinutes} lang={lang} t={t} />
       <Agents rows={snap.agents} now={snap.generatedAt} lang={lang} t={t} />
       <Hardware hw={snap.hardware} cpu={cpu} lang={lang} t={t} />
       <Capacity state={snap.capacity} lang={lang} t={t} />
@@ -164,13 +165,19 @@ function Repos({ rows, lang, t }: { rows: RepoRow[] } & P) {
   );
 }
 
+function IdleBadge({ s, now, min, t }: { s: SessionRow; now: number; min: number; t: T }) {
+  const n = idleBadgeMinutes(s, now, min);
+  return n > 0 ? <span className="badge-idle">{t("sessions.idle", { n })}</span> : null;
+}
+
 function Sessions({
   rows,
   thresholds,
   now,
+  idleMin,
   lang,
   t,
-}: { rows: SessionRow[]; thresholds: Snapshot["thresholds"]; now: number } & P) {
+}: { rows: SessionRow[]; thresholds: Snapshot["thresholds"]; now: number; idleMin: number } & P) {
   return (
     <section>
       <h2>{t("sessions.title")}</h2>
@@ -187,6 +194,7 @@ function Sessions({
                 </span>
                 <span className="muted small">
                   {statusText(s.status, t)} · {fmtAgo(s.lastActivity, now, lang)}
+                  <IdleBadge s={s} now={now} min={idleMin} t={t} />
                 </span>
               </div>
               <div className="row between small muted">

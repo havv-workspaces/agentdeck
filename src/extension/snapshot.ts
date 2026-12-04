@@ -36,6 +36,7 @@ export interface SnapshotInput {
   isAlive: (pid: number) => boolean;
   lang?: Lang;
   langSetting?: LangSetting;
+  idle?: Snapshot["idleSettings"];
   update?: UpdateStatus;
   now: number;
 }
@@ -182,6 +183,8 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
   return {
     lang: inp.lang ?? "en",
     langSetting: inp.langSetting ?? "auto",
+    idleMinutes: inp.idle?.enabled ? inp.idle.idleMinutes : 0,
+    idleSettings: inp.idle ?? { enabled: false, idleMinutes: 15, threshold: 0, recentMinutes: 60, cooldownMinutes: 60 },
     windows: inp.context.windows,
     update: inp.update ?? { mode: "off", state: "off" },
     generatedAt: inp.now,
