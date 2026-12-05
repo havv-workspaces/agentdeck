@@ -1,10 +1,35 @@
-import { mkdtemp, appendFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const SENTINEL = "SENTINEL_";
 
-export const tmpDir = (): Promise<string> => mkdtemp(join(tmpdir(), "agentdeck-test-"));
+// Every temp directory a test creates goes through tmpDir(): it is remembered and removed by the global
+// afterEach in test/setup.ts (also when the test fails), so the suite never leaves anything in %TEMP%.
+// Only directories created by this run are removed (never by name pattern).
+const live = new Set<string>();
+const everCreated: string[] = [];
+
+export async function tmpDir(): Promise<string> {
+  const d = await mkdtemp(join(tmpdir(), "agentdeck-test-"));
+  live.add(d);
+  everCreated.push(d);
+  return d;
+}
+
+/** Removes one directory; retries because Windows may report EBUSY/EPERM while a handle is still closing. */
+export async function removeTmp(dir: string): Promise<void> {
+  await rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+  live.delete(dir);
+}
+
+/** Removes every directory created by tmpDir() that still exists. */
+export async function cleanupTmp(): Promise<void> {
+  await Promise.all([...live].map(removeTmp));
+}
+
+/** All directories this worker ever created (for the leak guard). */
+export const createdTmpDirs = (): readonly string[] => everCreated;
 
 export function assistantLine(o: {
   sessionId: string;

@@ -136,7 +136,7 @@ Mặc định TẮT (`agentdeck.update.mode` = `off`, không gọi mạng). Ngu�
 
 ```
 corepack pnpm install --ignore-workspace   # repo nằm trong node/apps nhưng giữ lockfile riêng
-corepack pnpm typecheck && corepack pnpm test
+corepack pnpm typecheck && corepack pnpm test   # test tự dọn thư mục tạm (không để lại agentdeck-test-* trong %TEMP%)
 corepack pnpm package                      # build + ra agentdeck-<version>.vsix
 ```
 

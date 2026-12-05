@@ -162,6 +162,10 @@ Chống làm phiền: tối đa một thông báo cùng lúc; cooldown theo phi�
 
 Riêng tư: nội dung thông báo gồm nhãn `Tên (id8)` (có thể là `ai-title`, hiển thị cục bộ như ở webview), %, số phút; không có nội dung handoff/hội thoại, không log. Webview: huy hiệu "rảnh N phút" cạnh trạng thái phiên (cùng quy tắc, dùng `idleMinutes` trong snapshot, 0 khi tắt). Settings: `agentdeck.idleWarning.{enabled,idleMinutes,threshold,recentMinutes,cooldownMinutes}` (cũng chỉnh ở trang Cài đặt, khối "Cảnh báo phiên rảnh").
 
+## 12f. Quy ước test: dọn thư mục tạm
+
+Mọi thư mục tạm của test PHẢI tạo bằng `tmpDir()` trong `test/helpers.ts` (có test chặn `mkdtemp`/`os.tmpdir` ngoài helper). Helper ghi nhớ từng thư mục; `test/setup.ts` (vitest `setupFiles`) chạy `afterEach` xoá ngay các thư mục đó bằng `rm` có retry (Windows có thể báo EBUSY/EPERM khi handle chưa đóng), kể cả khi test fail, nên file giả lớn (45-150 MB) bị xoá ngay sau test dùng nó; `afterAll` FAIL cả file test nếu còn thư mục do chính file đó tạo. Chỉ xoá theo danh sách đã ghi nhớ, không theo mẫu tên, để không đụng thư mục của lần chạy song song. Nguyên nhân cũ: `tmpDir()` chỉ `mkdtemp` mà không dọn, mỗi lần chạy test rò thư mục `agentdeck-test-*` (tới hàng GB). Test watcher vẫn phải `dispose()` trước khi test kết thúc.
+
 ## 13. Cần user xác nhận
 
 1. Whitelist `sessions/*.json` và `subagents/*.meta.json` (mục 4).
