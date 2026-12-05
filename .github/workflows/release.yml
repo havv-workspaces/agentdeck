@@ -1,37 +1,82 @@
 name: release
 
-# Tag vX.Y.Z -> build, test, package .vsix -> GitHub Release (repo is private).
+# Builds and publishes a GitHub Release with the .vsix. Runs when:
+#  - a tag vX.Y.Z is pushed (manual release), or
+#  - daily at 02:17 UTC / on demand: if the version in package.json on the default branch has no tag yet,
+#    that version is released (the Release creates the tag). Does nothing when it is already released.
+# Scheduled workflows only run on the default branch, so merge dev into main to ship a version.
 on:
   push:
     tags:
       - "v*.*.*"
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   vsix:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Decide
+        id: v
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="v$(node -p "require('./package.json').version")"
+            if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+              echo "${tag} already released"
+              echo "go=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4   # version comes from "packageManager" in package.json
+        if: steps.v.outputs.go == 'true'
       - uses: actions/setup-node@v4
+        if: steps.v.outputs.go == 'true'
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-workspace
+        if: steps.v.outputs.go == 'true'
       - run: pnpm typecheck
+        if: steps.v.outputs.go == 'true'
       - run: pnpm test
+        if: steps.v.outputs.go == 'true'
       - name: Check tag matches package.json version
+        if: steps.v.outputs.go == 'true'
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
         run: |
           v="$(node -p "require('./package.json').version")"
-          test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != package version v$v"; exit 1; }
+          test "v$v" = "${TAG}" || { echo "tag ${TAG} != package version v$v"; exit 1; }
       - run: pnpm build
+        if: steps.v.outputs.go == 'true'
       - name: Package
-        run: pnpm exec vsce package --no-dependencies --allow-missing-repository --out "agentdeck-${GITHUB_REF_NAME#v}.vsix"
+        if: steps.v.outputs.go == 'true'
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+        run: pnpm exec vsce package --no-dependencies --allow-missing-repository --out "agentdeck-${TAG#v}.vsix"
       - name: Checksum
-        run: sha256sum "agentdeck-${GITHUB_REF_NAME#v}.vsix" > "agentdeck-${GITHUB_REF_NAME#v}.vsix.sha256"
+        if: steps.v.outputs.go == 'true'
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+        run: sha256sum "agentdeck-${TAG#v}.vsix" > "agentdeck-${TAG#v}.vsix.sha256"
       - name: Create release
+        if: steps.v.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" "agentdeck-${GITHUB_REF_NAME#v}.vsix" "agentdeck-${GITHUB_REF_NAME#v}.vsix.sha256" --title "${GITHUB_REF_NAME}" --generate-notes
+          TAG: ${{ steps.v.outputs.tag }}
+        run: gh release create "${TAG}" "agentdeck-${TAG#v}.vsix" "agentdeck-${TAG#v}.vsix.sha256" --target "${GITHUB_SHA}" --title "${TAG}" --generate-notes --latest

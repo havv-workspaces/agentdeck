@@ -1,145 +1,107 @@
 # agentdeck
 
-Extension VS Code theo dõi việc dùng Claude Code: token và chi phí theo repo/submodule, các phiên đang chạy (tên, % ngữ cảnh, khuyến nghị compact/clear, cảnh báo phiên rảnh), tiến trình subagent, RAM/CPU máy. Có trang Cài đặt ngay trong giao diện, giao diện song ngữ Việt/English, tự cập nhật (tuỳ chọn) từ GitHub Releases.
+[Tiếng Việt](README.vi.md) · MIT licensed · version 0.1.x (early, personal-scale project)
 
-> Trạng thái: bản cá nhân, chưa phát hành công khai. Thiết kế: [docs/design.md](docs/design.md). Kiến trúc tổng thể ở README của repo `workspaces`.
+A VS Code extension that shows how you use [Claude Code](https://claude.com/claude-code): tokens and cost per repo/submodule, running sessions (name, context %, a compact/clear recommendation, idle-session warning), subagent progress, and machine RAM/CPU. It has a built-in Settings page, a bilingual (Vietnamese/English) UI, and optional self-update from GitHub Releases.
 
-## Cấu trúc
+> Not affiliated with or endorsed by Anthropic. Status: early (0.1.x), tested on Windows only. See [Not yet verified](#not-yet-verified). Design notes: [docs/design.md](docs/design.md).
 
-```
-src/extension/   Node (extension host): đọc ~/.claude (chỉ trường số liệu), theo dõi file, gán theo cwd -> submodule, đo phần cứng, tự cập nhật, cảnh báo phiên rảnh
-src/i18n/        từ điển chuỗi vi/en (một chỗ duy nhất)
-webview/         React + Vite: giao diện trong VS Code (panel + sidebar) và trang Cài đặt
-test/            fixture giả (không dùng dữ liệu thật)
-.github/workflows/release.yml   tag vX.Y.Z -> build .vsix -> GitHub Release (repo private)
-```
+## What it does
 
-## Cài đặt
+- **Usage per repo:** tokens and cost grouped by repo/submodule (the `cwd` of each transcript line is matched to submodule paths from `.gitmodules`, longest prefix wins).
+- **Sessions:** each running session is a card with title, model, status (busy/waiting), a context bar with 70%/85% marks and a short recommendation (OK / consider `/compact` / strong warning). Closed sessions can be shown on demand.
+- **Idle-session warning:** a local VS Code notification when a live session is at a high context level, has been idle for a while and has no recent handoff (see [session-handoff](https://github.com/havv-workspaces/session-handoff)). No network, no usage cost, never runs `claude`.
+- **Subagents and hardware:** subagent progress, machine RAM/CPU, and an optional capacity block read from a `capacity.json` written by [llm-bench](https://github.com/havv-workspaces/llm-bench).
+- **Settings page** (gear button): language, update mode, context windows and thresholds, idle-warning options, and an editor for the session-handoff plugin's own config file.
+- **Bilingual UI:** Vietnamese and English (`agentdeck.language`: `auto` / `vi` / `en`, switchable from the header).
 
-Yêu cầu: VS Code >= 1.90 và lệnh `code` trong PATH (macOS/Linux: `Ctrl/Cmd+Shift+P` → "Shell Command: Install 'code' command in PATH"; Windows tự có).
+## Privacy
 
-**Cách 1: bản phát hành (`.vsix`)**. Repo private nên cần quyền Read. Tải `agentdeck-x.y.z.vsix` ở trang Releases của repo `havv-workspaces/agentdeck`, rồi:
+- Everything is read locally; there is no telemetry. The network is used only for self-update, and only if you turn it on.
+- It reads numeric fields only: `message.usage`, `cost-state`, `cwd`, timestamps and statuses from `~/.claude/projects/*/*.jsonl`, `sessions/*.json` and `subagents/*.meta.json`. Session names/titles are shown locally in the webview and are never logged or sent anywhere.
+- It does not read conversation content, and it never reads `ide/*.lock` (they contain an auth token).
+
+## Install
+
+Requires VS Code >= 1.90 and the `code` command on your PATH.
+
+**Option 1: release (`.vsix`).** Download `agentdeck-x.y.z.vsix` from the [Releases](https://github.com/havv-workspaces/agentdeck/releases) page, then:
 
 ```
 code --install-extension agentdeck-x.y.z.vsix
 ```
 
-Hoặc trong VS Code: Extensions → `...` → "Install from VSIX...". Sau đó có thể bật [tự cập nhật](#tự-cập-nhật) để các bản sau tự được cài.
+or in VS Code: Extensions → `...` → "Install from VSIX...". Restart VS Code, then open AgentDeck from the activity bar or run `AgentDeck: Open Panel`.
 
-**Cách 2: tự build từ mã nguồn** (Node >= 20; `corepack` đi kèm Node nên không cần cài `pnpm`). Chạy trong thư mục `agentdeck`; `.vsix` được tạo ngay tại đó với tên theo `version` trong `package.json`:
+**Option 2: build from source** (Node >= 20; `corepack` ships with Node):
 
-| Hệ điều hành | Lệnh |
+| OS | Command |
 |---|---|
 | Windows (PowerShell) | `corepack pnpm install --ignore-workspace; corepack pnpm package; code --install-extension (Get-ChildItem agentdeck-*.vsix).FullName` |
 | macOS / Linux | `corepack pnpm install --ignore-workspace && corepack pnpm package && code --install-extension ./agentdeck-*.vsix` |
 
-Sau khi cài, khởi động lại VS Code. Mở giao diện bằng icon AgentDeck ở thanh bên hoặc lệnh `AgentDeck: Open Panel`. Bản cài từ file chỉ tự cập nhật khi bạn bật tính năng đó.
+## Commands (Command Palette)
 
-Hiện chỉ đã thử trên Windows. macOS/Linux kỳ vọng chạy (đường dẫn home theo từng hệ điều hành) nhưng chưa kiểm chứng; phần đo GPU chưa làm (hiển thị n/a).
-
-## Lệnh (Command Palette)
-
-Các lệnh `AgentDeck: ...` chạy từ Command Palette của VS Code (`Ctrl/Cmd+Shift+P`, gõ tên lệnh), KHÔNG gõ trong terminal.
-
-| Lệnh | Việc |
+| Command | Does |
 |---|---|
-| `AgentDeck: Open Panel` | mở giao diện thành một panel |
-| `AgentDeck: Refresh` | quét lại dữ liệu ngay |
-| `AgentDeck: Language / Ngôn ngữ` | chọn vi / en / auto |
-| `AgentDeck: Enable Auto-update` / `Disable Auto-update` | bật / tắt tự cập nhật |
-| `AgentDeck: Set GitHub Token` | lưu (hoặc xoá) GitHub token cho tự cập nhật |
-| `AgentDeck: Check for Updates Now` | kiểm tra bản mới ngay |
+| `AgentDeck: Open Panel` | open the UI as a panel |
+| `AgentDeck: Refresh` | rescan now |
+| `AgentDeck: Language / Ngôn ngữ` | choose vi / en / auto |
+| `AgentDeck: Enable Auto-update` / `Disable Auto-update` | turn self-update on/off |
+| `AgentDeck: Set GitHub Token` | store (or clear) a GitHub token for self-update |
+| `AgentDeck: Check for Updates Now` | check for a new version now |
 
-Tên lệnh theo ngôn ngữ hiển thị của VS Code (`package.nls*.json`); chuỗi trong giao diện theo `agentdeck.language`.
+## Context recommendation
 
-## Giao diện
+Every session with usage data shows a context bar and a one-line recommendation: fine, suggest `/compact` from 70%, strong warning from 85% (configurable via `agentdeck.contextThresholds`). The default context window is 1,000,000 tokens and is marked as an assumption; for models with a different window set `agentdeck.contextWindows`, for example `{"default":1000000,"haiku":200000}` (matched when the model name contains the key).
 
-React trong webview (panel + sidebar), dùng biến màu theme của VS Code nên sáng/tối tự khớp. Header có nút `VI | EN` (đổi ngôn ngữ ngay), nút Làm mới và nút bánh răng (⚙) mở trang Cài đặt. Nội dung: tổng quan (chi phí, token), bảng theo repo, danh sách phiên, subagent, RAM/CPU, khối năng lực (nếu có `capacity.json`).
+## Idle-session warning settings
 
-**Danh sách phiên.** Mặc định chỉ hiện các phiên ĐANG MỞ (pid của phiên còn tồn tại), mỗi phiên là một thẻ riêng: dòng đầu là chấm trạng thái + tiêu đề (tối đa 2 dòng, tooltip đủ) và chi phí (nếu > 0); tiếp theo là các chip repo, model, id8; dòng trạng thái (Đang bận / Đang chờ + "x phút trước", kèm huy hiệu "rảnh N phút"); thanh ngữ cảnh có vạch 70%/85% và số %; cuối cùng là một pill khuyến nghị ngắn (Ổn / Nên compact / Cảnh báo mạnh, chi tiết trong tooltip). Sắp xếp: phiên đang bận trước, rồi theo hoạt động gần nhất. Công tắc "Hiện cả phiên đã đóng" (mặc định tắt, nhớ lựa chọn) thêm nhóm "Đã đóng" thu gọn, mờ hơn, bên dưới. Ghi chú "cửa sổ giả định" chỉ hiện một lần ở đầu danh sách, và chỉ khi có phiên đang mở dùng cửa sổ mặc định. Bảng tổng hợp theo repo, chi phí tổng và token vẫn tính cả phiên đã đóng.
+`agentdeck.idleWarning.enabled` (true), `.idleMinutes` (15), `.threshold` (0 = follow the session-handoff plugin's `remindAt`, default 70), `.recentMinutes` (60), `.cooldownMinutes` (60). At most one notification at a time; per session it repeats only after the cooldown and about 5 more percentage points of context; "Dismiss this session" lasts until the session ends. The handoff check reads only file names and modification times in the handoff folder, never the content.
 
-**Tên phiên.** Nhãn `Tên (id8)`: tên do user đặt (`sessions/*.json`, `nameSource` khác `derived`), nếu không có thì tiêu đề `ai-title` mới nhất trong transcript, nếu không thì chỉ id 8 ký tự. Tên/tiêu đề chỉ hiện trong webview và trong thông báo cảnh báo phiên rảnh; không ghi log/lỗi/file, không gửi đi.
+## Self-update (off by default)
 
-**Khuyến nghị compact/clear.** Mỗi phiên có dữ liệu usage luôn hiện thanh % ngữ cảnh và một dòng khuyến nghị: ổn, gợi ý `/compact` từ 70%, cảnh báo mạnh từ 85% (đổi được). Cửa sổ ngữ cảnh mặc định là 1.000.000 token và được ghi chú "giả định, chưa xác nhận"; model có cửa sổ khác thì đặt `agentdeck.contextWindows` (khớp khi tên model chứa khoá), ví dụ `{"default":1000000,"haiku":200000}`.
+`agentdeck.update.mode`: `off` (default, no network) / `notify` (asks before installing) / `auto` (downloads, checks size and SHA-256, installs through VS Code; you press Reload). Source: the GitHub Releases of `agentdeck.update.repo` (default `havv-workspaces/agentdeck`), checked at startup and every `agentdeck.update.intervalHours` (24). It only ever moves to a newer version.
 
-## Cảnh báo phiên rảnh
+**Current limitation:** this version always asks for a GitHub token before checking (store it with `AgentDeck: Set GitHub Token` or via the `GITHUB_TOKEN` environment variable; it is kept in VS Code SecretStorage and never goes through the webview). The repository is public now, so token-less checks are possible but are not implemented yet. Without a token nothing is requested. The extension does not run `gh` and does not read credential files.
 
-Khi một phiên đang sống ở mức ngữ cảnh cao, đã rảnh một lúc và chưa có handoff gần đây, AgentDeck hiện thông báo VS Code: "Phiên <Tên (id8)> đang ở X% ngữ cảnh, đã rảnh N phút và chưa có handoff gần đây" với nút Mở AgentDeck / Sao chép `/session-handoff:handoff` / Bỏ qua phiên này. Chạy hoàn toàn cục bộ: không gọi mạng, không tốn lượt dùng, không chạy `claude`. Trong danh sách phiên có huy hiệu "rảnh N phút".
+## Settings
 
-- Rảnh: phiên còn sống, `status` không phải "busy" (và các tên đang chạy đoán: working, running, thinking...), và quá `idleMinutes` kể từ hoạt động gần nhất (max của `updatedAt`, `statusUpdatedAt` và dấu thời gian bản ghi assistant mới nhất).
-- Ngưỡng: `agentdeck.idleWarning.threshold` nếu đặt (1-100), nếu 0 thì theo `remindAt` hiệu lực của plugin session-handoff (user < repo gốc < submodule; mặc định 70).
-- Handoff gần đây: tìm thư mục handoff của phiên theo đúng luật plugin (`handoffDir`: `~`, tuyệt đối hoặc tương đối, `perSubmodule`, slug dự án) rồi xem `INDEX.md`/file `.md` mới nhất có mtime trong `recentMinutes`. Chỉ đọc tên file và mtime, không đọc nội dung. Không xác định được nơi lưu thì vẫn nhắc và ghi chú điều đó.
-- Chống làm phiền: tối đa một thông báo cùng lúc; mỗi phiên cách nhau `cooldownMinutes` và ngữ cảnh phải tăng thêm khoảng 5 điểm % mới nhắc lại; "Bỏ qua phiên này" nhớ đến khi phiên kết thúc.
-
-Cài đặt: `agentdeck.idleWarning.enabled` (true), `.idleMinutes` (15), `.threshold` (0 = theo plugin), `.recentMinutes` (60), `.cooldownMinutes` (60).
-
-## Trang Cài đặt
-
-Mở bằng nút bánh răng (⚙) ở header (có nút Quay lại). Các khối đều thu gọn được:
-
-- **Chung**: ngôn ngữ (Tự động/VI/EN), cập nhật (Tắt/Thông báo/Tự cài), nút Đặt GitHub token (hộp nhập mật khẩu của VS Code; token không đi qua webview), Kiểm tra ngay. Thay đổi có hiệu lực ngay.
-- **Ngữ cảnh**: bảng `agentdeck.contextWindows` (mặc định + từng model) và ngưỡng khuyến nghị compact/clear (70/85). Một nút Lưu, ghi vào VS Code settings (Global).
-- **Cảnh báo phiên rảnh**: bật/tắt và bốn số ở trên.
-- **Session handoff**: chỉnh file cấu hình CỦA PLUGIN `session-handoff` (không phải VS Code settings): mode, remindAt, autoAt, maxChain, continue (kèm cảnh báo tốn lượt dùng), continueMode (Chạy ngầm = `claude -p` có log cạnh handoff, hoặc Mở cửa sổ terminal), nhóm "Bộ nhớ / vệ sinh" gồm archiveAfterDays (số ngày sau khi handoff đã xong thì `prune` coi là ứng viên LƯU TRỮ vào archive/, không bao giờ xoá, plugin không tự chạy prune; 1-3650, mặc định 30) và maxHandoffTokens (ngân sách token ước lượng cho một handoff, vượt thì `/session-handoff:handoff-status` cảnh báo; 500-50000, mặc định 3000), perSubmodule, gitnexusIndex, contextWindow (một số hoặc bảng), language, handoffDir (Toàn cục `~/.claude/session-handoff` là mặc định của plugin, Trong project `.claude/handoff`, Theo submodule `docs/handoff`, hoặc Chọn thư mục, có thể ngoài repo). Ô "Ghi vào": Người dùng = `~/.claude/session-handoff.json` (hoặc `$CLAUDE_CONFIG_DIR/session-handoff.json`), Workspace = `<thư mục workspace đầu tiên>/.claude/session-handoff.json`, hoặc một submodule trong danh sách repo đã biết. Đường dẫn file sẽ ghi hiện ngay trên trang. Một nút Lưu cố định ở cuối trang kiểm tra theo luật của plugin, giữ nguyên khoá lạ, ghi atomic, không ghi ngoài ba loại đường dẫn trên, và chỉ ghi khoá đã có trong file hoặc khác mặc định.
-- **Plugin**: đọc `~/.claude/plugins/installed_plugins.json` chỉ để biết khoá `session-handoff@...` có không và version; chưa cài thì hiện lệnh cài kèm nút Sao chép.
-
-`handoffDir` theo luật plugin (từ 0.1.1): nhận `~`/`~/...`, tuyệt đối hoặc tương đối; không có `..`; tuyệt đối không được là thư mục hệ thống hay cấp cao nhất (`C:\Windows`, `Program Files`, gốc ổ đĩa, `/etc`, `/usr`, `/home`). Dạng toàn cục thì `perSubmodule` bị bỏ qua và handoff nằm ở `<thư mục>/<tên-project>/`. Khác plugin: plugin im lặng dùng mặc định khi giá trị sai, còn trang Cài đặt từ chối lưu và báo lỗi theo từng trường.
-
-## Ngôn ngữ
-
-Setting `agentdeck.language`: `auto` (mặc định: VS Code đang để `vi` thì tiếng Việt, còn lại English) | `vi` | `en`. Đổi bằng nút `VI | EN`, trang Cài đặt, lệnh `AgentDeck: Language / Ngôn ngữ` hoặc Settings; các view đang mở cập nhật ngay. Số/tiền/ngày theo ngôn ngữ đã chọn. Chuỗi nằm ở `src/i18n/strings.ts`; thêm khoá vào cả hai ngôn ngữ (test kiểm tra).
-
-## Tự cập nhật
-
-Mặc định TẮT (`agentdeck.update.mode` = `off`, không gọi mạng). Nguồn: GitHub Releases của `agentdeck.update.repo` (mặc định `havv-workspaces/agentdeck`); kiểm tra khi khởi động rồi mỗi `agentdeck.update.intervalHours` (24h); chỉ nâng lên bản MỚI hơn; không chạy khi đang phát triển extension.
-
-**Bật nhanh:** nút "Bật tự cập nhật" ở panel hoặc trang Cài đặt, hoặc lệnh `AgentDeck: Enable Auto-update`. Nếu chưa có token, VS Code hiện hộp nhập mật khẩu để dán token; huỷ thì KHÔNG bật. Sau đó đặt `agentdeck.update.mode = auto` (Global), kiểm tra ngay và báo kết quả. Tắt bằng nút "Tắt" hoặc `AgentDeck: Disable Auto-update`.
-
-**Chế độ:** `notify` (hỏi trước khi cài, có nút Cập nhật / Bỏ qua phiên bản này) hoặc `auto` (tự tải, kiểm tra kích thước và SHA256, lưu vào globalStorage, cài bằng VS Code; việc Reload do bạn bấm).
-
-**Token (repo private).** Tạo fine-grained personal access token với: Resource owner là TỔ CHỨC chứa repo (không phải tài khoản cá nhân), chọn đúng repo, quyền Contents: Read-only; tổ chức phải cho phép fine-grained token. Lưu bằng lệnh `AgentDeck: Set GitHub Token` (SecretStorage của VS Code; để trống = xoá) hoặc biến môi trường `GITHUB_TOKEN` trước khi mở VS Code. Không có token thì không gọi gì cả và panel ghi "chưa có token". Extension không chạy `gh` và không đọc file credential. Lỗi 404/401/403 hiện hướng dẫn rõ trong panel và khi bấm "Kiểm tra cập nhật ngay" (không in token hay tên tài khoản).
-
-**Phát hành bản mới** để updater thấy: nâng `version` trong `package.json`, commit, `git tag vX.Y.Z`, push tag; workflow kiểm tra tag khớp version rồi tạo Release có `agentdeck-X.Y.Z.vsix` và `.sha256`.
-
-## Dữ liệu và quyền riêng tư
-
-- Chỉ đọc trên máy người cài. Không telemetry. Mạng chỉ dùng cho tự cập nhật khi bạn bật (chỉ gửi header Authorization và User-Agent chung, không gửi dữ liệu phiên).
-- Nguồn: `~/.claude/projects/*/*.jsonl` (`message.usage`, bản ghi `cost-state`, `cwd`, `ai-title`), `subagents/*.meta.json`, `sessions/*.json` (trạng thái, thời gian, `name`/`nameSource` như trên), `~/.claude/plugins/installed_plugins.json` (chỉ khoá và version plugin session-handoff), file cấu hình `session-handoff.json`, và tên + mtime của file `.md` trong thư mục handoff (không đọc nội dung).
-- Không đọc nội dung hội thoại; không đọc `ide/*.lock` (chứa token xác thực). Tên phiên/tiêu đề dẫn xuất từ hội thoại nên chỉ dùng để hiển thị cục bộ.
-
-## Cấu hình (VS Code Settings, gõ "agentdeck")
-
-| Setting | Mặc định | Ghi chú |
+| Setting | Default | Notes |
 |---|---|---|
 | `agentdeck.language` | `auto` | `auto` / `vi` / `en` |
 | `agentdeck.update.mode` | `off` | `off` / `notify` / `auto` |
-| `agentdeck.update.repo` | `havv-workspaces/agentdeck` | nguồn Releases |
-| `agentdeck.update.intervalHours` | `24` | chu kỳ kiểm tra |
-| `agentdeck.contextWindows` | `{"default":1000000}` | khớp theo tên model chứa khoá |
-| `agentdeck.contextThresholds` | `{"compact":70,"warn":85}` | khuyến nghị compact / cảnh báo mạnh |
-| `agentdeck.idleWarning.*` | xem trên | cảnh báo phiên rảnh |
-| `agentdeck.capacityPath` | rỗng | đường dẫn `capacity.json` do llm-bench ghi |
-| `agentdeck.repos` | rỗng | ghi đè danh sách repo gom chi phí (rỗng = submodule trong `.gitmodules`) |
-| `agentdeck.pricing` | `{}` | USD/triệu token, chỉ dùng khi Claude Code báo `hasUnknownModelCost` |
-| `agentdeck.claudeDir` | rỗng | rỗng = `~/.claude` |
+| `agentdeck.update.repo` | `havv-workspaces/agentdeck` | Releases source |
+| `agentdeck.update.intervalHours` | `24` | check interval |
+| `agentdeck.contextWindows` | `{"default":1000000}` | per-model windows (key contained in the model name) |
+| `agentdeck.contextThresholds` | `{"compact":70,"warn":85}` | recommendation thresholds |
+| `agentdeck.idleWarning.*` | see above | idle-session warning |
+| `agentdeck.capacityPath` | empty | path of the `capacity.json` written by llm-bench |
+| `agentdeck.repos` | empty | override the repo list used for cost grouping (empty = submodules in `.gitmodules`) |
+| `agentdeck.pricing` | `{}` | USD per million tokens, only used when Claude Code reports `hasUnknownModelCost` |
+| `agentdeck.claudeDir` | empty | empty = `~/.claude` |
 
-## Giả định chưa kiểm chứng
+## Not yet verified
 
-- Định dạng `~/.claude` không có tài liệu chính thức: parser bỏ qua bản ghi lạ. Giá trị `status` của `sessions/*.json` mới thấy "busy"; các tên đang chạy khác (working, running, thinking...) là đoán, giá trị lạ được coi là không bận.
-- Cửa sổ ngữ cảnh mặc định 1.000.000, ngưỡng 70/85 và cách tính phiên rảnh là mặc định chọn tay, chưa kiểm chứng cho từng model.
-- Cấu hình hiệu lực của plugin ở cảnh báo phiên rảnh: user < `<repo gốc>/.claude` < `<submodule>/.claude` (phản chiếu luật plugin 0.1.2; thứ tự theo hook thực tế chưa so với Claude Code chạy thật).
-- Tự cập nhật chưa thử với Release thật: lệnh `installFromVSIX`, việc tải asset qua redirect của GitHub, trường `digest` của asset.
-- Trang Cài đặt, hộp thoại chọn thư mục và việc ghi settings Global đã test bằng mock và Chromium, chưa thử hết trong VS Code thật.
-- Chỉ thử trên Windows.
+- The `~/.claude` file formats are undocumented: unknown record types are skipped. Only `busy` has been seen as a `status` value; other running names (working, running, thinking...) are guesses and unknown values are treated as not busy.
+- The default 1,000,000-token window, the 70/85 thresholds and the idle rule are hand-picked defaults, not verified per model.
+- The effective plugin config order for the idle warning (user < repo root `.claude` < submodule `.claude`) mirrors the plugin's rules but was not compared against a real Claude Code run.
+- Self-update has not been confirmed end to end against a real Release (`installFromVSIX`, asset download through GitHub redirects, the asset `digest` field).
+- The Settings page, the folder picker and Global settings writes were tested with mocks and Chromium, not everywhere in a real VS Code.
+- Tested on Windows only; macOS/Linux should work (home paths are per OS) but are unverified. GPU is not measured (shown as n/a).
 
-## Phát triển
+## Development
 
 ```
-corepack pnpm install --ignore-workspace   # repo nằm trong node/apps nhưng giữ lockfile riêng
-corepack pnpm typecheck && corepack pnpm test   # test tự dọn thư mục tạm (không để lại agentdeck-test-* trong %TEMP%)
-corepack pnpm package                      # build + ra agentdeck-<version>.vsix
+corepack pnpm install --ignore-workspace
+corepack pnpm typecheck && corepack pnpm test
+corepack pnpm package        # build + agentdeck-<version>.vsix
 ```
 
-## Giấy phép
+Layout: `src/extension/` (extension host: reads `~/.claude`, watches files, hardware, updater, idle warning), `src/i18n/` (all strings, vi + en), `webview/` (React + Vite UI), `test/` (fake fixtures only).
 
-Chỉ dùng cá nhân, bảo lưu mọi quyền (xem LICENSE).
+Releases: `.github/workflows/version-bump.yml` bumps the patch version on `dev` once per release cycle, and `.github/workflows/release.yml` publishes a Release (with the `.vsix` and a SHA-256 file) once a day when the version on `main` has no tag yet. Pushing a `vX.Y.Z` tag also releases it.
+
+## License
+
+[MIT](LICENSE) © 2026 Vu Van Ha
