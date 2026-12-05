@@ -1,46 +1,44 @@
 # agentdeck
 
-[Tiếng Việt](README.vi.md) · MIT licensed · version 0.1.x (early, personal-scale project)
+[Tiếng Việt](README.vi.md) · MIT licensed · version 0.1.x (early)
 
-A VS Code extension that shows how you use [Claude Code](https://claude.com/claude-code): tokens and cost per repo/submodule, running sessions (name, context %, a compact/clear recommendation, idle-session warning), subagent progress, and machine RAM/CPU. It has a built-in Settings page, a bilingual (Vietnamese/English) UI, and optional self-update from GitHub Releases.
+A VS Code extension that shows how you use [Claude Code](https://claude.com/claude-code): tokens and cost per repo/submodule, running sessions (title, context usage, a compact recommendation, idle-session warning), subagent progress, and machine RAM/CPU. It has a built-in Settings page, a bilingual (Vietnamese/English) UI, and optional self-update from GitHub Releases.
 
-> Not affiliated with or endorsed by Anthropic. Status: early (0.1.x), tested on Windows only. See [Not yet verified](#not-yet-verified). Design notes: [docs/design.md](docs/design.md).
+> Not affiliated with or endorsed by Anthropic. Status: early (0.1.x), tested on Windows only. See [Not yet verified](#not-yet-verified).
 
 ## What it does
 
-- **Usage per repo:** tokens and cost grouped by repo/submodule (the `cwd` of each transcript line is matched to submodule paths from `.gitmodules`, longest prefix wins).
-- **Sessions:** each running session is a card with title, model, status (busy/waiting), a context bar with 70%/85% marks and a short recommendation (OK / consider `/compact` / strong warning). Closed sessions can be shown on demand.
-- **Idle-session warning:** a local VS Code notification when a live session is at a high context level, has been idle for a while and has no recent handoff (see [session-handoff](https://github.com/havv-workspaces/session-handoff)). No network, no usage cost, never runs `claude`.
+- **Usage per repo:** tokens and cost grouped by repo/submodule (the `cwd` of each transcript line is matched to submodule paths from `.gitmodules`; the longest prefix wins).
+- **Sessions:** each running session is a card with title, model, status (busy/waiting), a context bar with 70% / 85% marks and a short recommendation (OK, consider `/compact`, strong warning). Closed sessions can be shown on demand.
+- **Idle-session warning:** a local VS Code notification when a live session is at a high context level, has been idle for a while and has no recent handoff. No network, no usage cost, and it never runs `claude`.
 - **Subagents and hardware:** subagent progress, machine RAM/CPU, and an optional capacity block read from a `capacity.json` written by [llm-bench](https://github.com/havv-workspaces/llm-bench).
-- **Settings page** (gear button): language, update mode, context windows and thresholds, idle-warning options, and an editor for the session-handoff plugin's own config file. Plugin 0.2.1 rules apply: `mode`, `remindAt`, `autoAt`, `contextWindow`, `continue`, `continueMode`, `maxChain` and `gitnexusIndex` are only effective in the User scope (hidden with a note in Workspace/Submodule); a project `handoffDir` must be relative inside the repo; sensitive user `handoffDir` locations are refused.
+- **Settings page** (gear button in the header): language, update mode, context windows and thresholds, idle-warning options, and an editor for the session-handoff plugin's own config file (see [Session-handoff integration](#session-handoff-integration)).
 - **Bilingual UI:** Vietnamese and English (`agentdeck.language`: `auto` / `vi` / `en`, switchable from the header).
-
-## Privacy
-
-- Everything is read locally; there is no telemetry. The network is used only for self-update, and only if you turn it on.
-- It reads numeric fields only: `message.usage`, `cost-state`, `cwd`, timestamps and statuses from `~/.claude/projects/*/*.jsonl`, `sessions/*.json` and `subagents/*.meta.json`. Session names/titles are shown locally in the webview and are never logged or sent anywhere.
-- It does not read conversation content, and it never reads `ide/*.lock` (they contain an auth token).
 
 ## Install
 
-Requires VS Code >= 1.90 and the `code` command on your PATH.
+Requires VS Code 1.90 or later. The `code` command must be on your PATH for the command-line steps below.
 
-**Option 1: release (`.vsix`).** Download `agentdeck-x.y.z.vsix` from the [Releases](https://github.com/havv-workspaces/agentdeck/releases) page, then:
+**Option 1: release (`.vsix`).** Download `agentdeck-x.y.z.vsix` from the [Releases](https://github.com/havv-workspaces/agentdeck/releases) page, then run:
 
 ```
 code --install-extension agentdeck-x.y.z.vsix
 ```
 
-or in VS Code: Extensions → `...` → "Install from VSIX...". Restart VS Code, then open AgentDeck from the activity bar or run `AgentDeck: Open Panel`.
+Or in VS Code: Extensions, `...` menu, "Install from VSIX...". Restart VS Code, then open AgentDeck from the activity bar or run `AgentDeck: Open Panel`.
 
-**Option 2: build from source** (Node >= 20; `corepack` ships with Node):
+**Option 2: build from source** (Node 20 or later; `corepack` ships with Node). Run in the repository root; the `.vsix` is created there.
 
 | OS | Command |
 |---|---|
 | Windows (PowerShell) | `corepack pnpm install --ignore-workspace; corepack pnpm package; code --install-extension (Get-ChildItem agentdeck-*.vsix).FullName` |
 | macOS / Linux | `corepack pnpm install --ignore-workspace && corepack pnpm package && code --install-extension ./agentdeck-*.vsix` |
 
-## Commands (Command Palette)
+If several `.vsix` files are present, install the one you just built by name.
+
+## Commands
+
+Run from the VS Code Command Palette.
 
 | Command | Does |
 |---|---|
@@ -51,57 +49,88 @@ or in VS Code: Extensions → `...` → "Install from VSIX...". Restart VS Code,
 | `AgentDeck: Set GitHub Token` | store (or clear) a GitHub token for self-update |
 | `AgentDeck: Check for Updates Now` | check for a new version now |
 
-## Context recommendation
+## Configuration
 
-Every session with usage data shows a context bar and a one-line recommendation: fine, suggest `/compact` from 70%, strong warning from 85% (configurable via `agentdeck.contextThresholds`). The default context window is 1,000,000 tokens and is marked as an assumption; for models with a different window set `agentdeck.contextWindows`, for example `{"default":1000000,"haiku":200000}` (matched when the model name contains the key).
+Search for `agentdeck` in VS Code Settings. Settings marked **machine** are read from user settings only: a workspace `.vscode/settings.json` cannot override them. This prevents a cloned repository from redirecting the update source, the `~/.claude` location or other file paths. They are also restricted in untrusted workspaces.
 
-## Idle-session warning settings
+| Setting | Default | Scope | Notes |
+|---|---|---|---|
+| `agentdeck.language` | `auto` | any | `auto` / `vi` / `en` |
+| `agentdeck.update.mode` | `off` | machine | `off` / `notify` / `auto` |
+| `agentdeck.update.repo` | `havv-workspaces/agentdeck` | machine | GitHub Releases source |
+| `agentdeck.update.intervalHours` | `24` | machine | check interval (minimum 1) |
+| `agentdeck.claudeDir` | empty | machine | empty = `~/.claude` |
+| `agentdeck.repos` | empty | machine | override the repo list used for cost grouping (empty = submodules in `.gitmodules`) |
+| `agentdeck.capacityPath` | empty | machine | path of the `capacity.json` written by llm-bench |
+| `agentdeck.contextWindows` | `{"default":1000000}` | any | per-model windows; a key matches when the model name contains it, e.g. `{"default":1000000,"haiku":200000}` |
+| `agentdeck.contextThresholds` | `{"compact":70,"warn":85}` | any | recommendation thresholds (percent) |
+| `agentdeck.pricing` | `{}` | any | USD per million tokens; only used when Claude Code reports `hasUnknownModelCost` |
+| `agentdeck.idleWarning.enabled` | `true` | any | enable the idle-session warning |
+| `agentdeck.idleWarning.idleMinutes` | `15` | any | idle time before a session counts as idle (1-1440) |
+| `agentdeck.idleWarning.threshold` | `0` | any | context percent (1-100); `0` follows the session-handoff plugin's `remindAt` (plugin default 70) |
+| `agentdeck.idleWarning.recentMinutes` | `60` | any | a handoff newer than this counts as recent |
+| `agentdeck.idleWarning.cooldownMinutes` | `60` | any | minimum time between warnings for one session |
 
-`agentdeck.idleWarning.enabled` (true), `.idleMinutes` (15), `.threshold` (0 = follow the session-handoff plugin's `remindAt`, default 70), `.recentMinutes` (60), `.cooldownMinutes` (60). At most one notification at a time; per session it repeats only after the cooldown and about 5 more percentage points of context; "Dismiss this session" lasts until the session ends. The handoff check reads only file names and modification times in the handoff folder, never the content.
+The default 1,000,000-token context window is an assumption and is labelled as such in the UI. Idle warnings: at most one notification at a time; per session it repeats only after the cooldown and about 5 more percentage points of context; "Dismiss this session" lasts until the session ends.
+
+## Privacy
+
+- Everything is read locally; there is no telemetry. The network is used only for self-update, and only if you turn it on. Update requests carry an `Authorization` header and a generic `User-Agent`, never session data.
+- It reads numeric and status fields only: `message.usage`, `cost-state` records, `cwd`, timestamps and statuses from `~/.claude/projects/*/*.jsonl`, `sessions/*.json` and `subagents/*.meta.json`. It does not read conversation content, and it never reads `ide/*.lock` (they contain an auth token).
+- Session names and titles (a name you set, or the latest `ai-title`) are shown locally in the webview and in the idle-warning notification. They are never logged or sent anywhere.
+- The handoff check reads only file names and modification times in the handoff folder, never their content.
 
 ## Self-update (off by default)
 
-`agentdeck.update.mode`: `off` (default, no network) / `notify` (asks before installing) / `auto` (downloads, checks size and SHA-256, installs through VS Code; you press Reload). Source: the GitHub Releases of `agentdeck.update.repo` (default `havv-workspaces/agentdeck`), checked at startup and every `agentdeck.update.intervalHours` (24). It only ever moves to a newer version. A release without a SHA-256 checksum (asset `digest` or `.sha256` file) is refused. The update, `claudeDir`, `capacityPath` and `repos` settings are machine-scoped: only user settings count, a workspace `.vscode/settings.json` cannot change them, and they are restricted in untrusted workspaces.
+`agentdeck.update.mode`:
 
-**Current limitation:** this version always asks for a GitHub token before checking (store it with `AgentDeck: Set GitHub Token` or via the `GITHUB_TOKEN` environment variable; it is kept in VS Code SecretStorage and never goes through the webview). The repository is public now, so token-less checks are possible but are not implemented yet. Without a token nothing is requested. The extension does not run `gh` and does not read credential files.
+- `off` (default): no network access.
+- `notify`: asks before installing.
+- `auto`: downloads, checks size and SHA-256, and installs through VS Code; you press Reload.
 
-## Settings
+Source: the GitHub Releases of `agentdeck.update.repo`, checked at startup and every `agentdeck.update.intervalHours`. It only ever moves to a newer version, and it does not run while the extension is under development.
 
-| Setting | Default | Notes |
-|---|---|---|
-| `agentdeck.language` | `auto` | `auto` / `vi` / `en` |
-| `agentdeck.update.mode` | `off` | `off` / `notify` / `auto` |
-| `agentdeck.update.repo` | `havv-workspaces/agentdeck` | Releases source |
-| `agentdeck.update.intervalHours` | `24` | check interval |
-| `agentdeck.contextWindows` | `{"default":1000000}` | per-model windows (key contained in the model name) |
-| `agentdeck.contextThresholds` | `{"compact":70,"warn":85}` | recommendation thresholds |
-| `agentdeck.idleWarning.*` | see above | idle-session warning |
-| `agentdeck.capacityPath` | empty | path of the `capacity.json` written by llm-bench |
-| `agentdeck.repos` | empty | override the repo list used for cost grouping (empty = submodules in `.gitmodules`) |
-| `agentdeck.pricing` | `{}` | USD per million tokens, only used when Claude Code reports `hasUnknownModelCost` |
-| `agentdeck.claudeDir` | empty | empty = `~/.claude` |
+- **Fail-closed on checksums:** a release without a SHA-256 checksum (the asset `digest` field, or a `.sha256` / `SHA256SUMS` asset) is refused, and a checksum mismatch discards the download.
+- **GitHub token:** the current version always needs a token before it checks for updates. Store it with `AgentDeck: Set GitHub Token` (kept in VS Code SecretStorage, never passed through the webview; leave empty to clear) or set the `GITHUB_TOKEN` environment variable before starting VS Code. Without a token nothing is requested. The extension does not run `gh` and does not read credential files. Token-less checks are possible now that the repository is public, but are not implemented.
+
+Releases: `.github/workflows/version-bump.yml` bumps the patch version on `dev` once per release cycle, and `.github/workflows/release.yml` publishes a Release (with the `.vsix` and a SHA-256 file) daily at 02:17 UTC when the version on `main` has no tag yet. Pushing a `vX.Y.Z` tag also releases it.
+
+## Security notes
+
+- Untrusted workspaces are supported in a limited mode: `agentdeck.update.*`, `claudeDir`, `capacityPath` and `repos` are restricted there (see [Configuration](#configuration)).
+- Virtual workspaces are supported in a limited mode.
+- The GitHub token lives only in SecretStorage or the process environment; it is not written to settings or logs.
+- Self-update verifies a SHA-256 checksum before installing and is off unless you enable it.
+
+## Session-handoff integration
+
+The Settings page can edit the config file of the `session-handoff` Claude Code plugin ([session-handoff](https://github.com/havv-workspaces/session-handoff)); this is the plugin's file, not VS Code settings. It also reads `~/.claude/plugins/installed_plugins.json` only to learn whether the plugin is installed and its version.
+
+- Write targets: User = `~/.claude/session-handoff.json` (or `$CLAUDE_CONFIG_DIR/session-handoff.json`), Workspace = `<first workspace folder>/.claude/session-handoff.json`, or a known submodule. The target path is shown on the page.
+- **User-only keys:** `mode`, `remindAt`, `autoAt`, `contextWindow`, `continue`, `continueMode`, `maxChain` and `gitnexusIndex` are honoured only from `~/.claude/session-handoff.json` (plugin 0.2.1 and later). A project config cannot set them: the Settings page hides them for Workspace/Submodule targets, and a project file that contains them is flagged as ignored by the plugin.
+- `handoffDir` in a project file must be a relative path inside the repo. In the user file, sensitive locations are refused (`~/.claude/{commands,skills,agents,hooks,plugins}`, `settings*.json`, `~/.ssh`, `~/.config`, `~/.aws`, `~/.gnupg`), as are system directories.
+- Saving validates against the plugin's rules, keeps unknown keys, writes atomically and writes only keys already present or different from the default. Unlike the plugin, which silently falls back to defaults, the Settings page rejects invalid values with a per-field error.
 
 ## Not yet verified
 
-- The `~/.claude` file formats are undocumented: unknown record types are skipped. Only `busy` has been seen as a `status` value; other running names (working, running, thinking...) are guesses and unknown values are treated as not busy.
+- The `~/.claude` file formats are undocumented: unknown record types are skipped. Only `busy` has been seen as a session `status` value; other running names (working, running, thinking...) are guesses and unknown values are treated as not busy.
 - The default 1,000,000-token window, the 70/85 thresholds and the idle rule are hand-picked defaults, not verified per model.
-- The effective plugin config order for the idle warning (user < repo root `.claude` < submodule `.claude`) mirrors the plugin's rules but was not compared against a real Claude Code run.
+- The effective plugin config order for the idle warning (user, then repo root `.claude`, then submodule `.claude`) mirrors the plugin's rules but was not compared against a real Claude Code run.
 - Self-update has not been confirmed end to end against a real Release (`installFromVSIX`, asset download through GitHub redirects, the asset `digest` field).
 - The Settings page, the folder picker and Global settings writes were tested with mocks and Chromium, not everywhere in a real VS Code.
-- Tested on Windows only; macOS/Linux should work (home paths are per OS) but are unverified. GPU is not measured (shown as n/a).
+- Tested on Windows only; macOS and Linux should work (home paths are per OS) but are unverified. GPU is not measured (shown as n/a).
 
 ## Development
 
 ```
 corepack pnpm install --ignore-workspace
-corepack pnpm typecheck && corepack pnpm test
+corepack pnpm typecheck
+corepack pnpm test           # vitest run
 corepack pnpm package        # build + agentdeck-<version>.vsix
 ```
 
-Layout: `src/extension/` (extension host: reads `~/.claude`, watches files, hardware, updater, idle warning), `src/i18n/` (all strings, vi + en), `webview/` (React + Vite UI), `test/` (fake fixtures only).
-
-Releases: `.github/workflows/version-bump.yml` bumps the patch version on `dev` once per release cycle, and `.github/workflows/release.yml` publishes a Release (with the `.vsix` and a SHA-256 file) once a day when the version on `main` has no tag yet. Pushing a `vX.Y.Z` tag also releases it.
+Layout: `src/extension/` (extension host: reads `~/.claude`, watches files, hardware, updater, idle warning), `src/i18n/` (all strings, vi + en), `webview/` (React + Vite UI), `test/` (fake fixtures only). Design notes: [docs/design.md](docs/design.md).
 
 ## License
 
-[MIT](LICENSE) © 2026 Vu Van Ha
+[MIT](LICENSE), copyright 2026 Vu Van Ha.
