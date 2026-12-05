@@ -4,7 +4,8 @@ name: release
 #  - a tag vX.Y.Z is pushed (manual release), or
 #  - daily at 02:17 UTC / on demand: if the version in package.json on the default branch has no tag yet,
 #    that version is released (the Release creates the tag). Does nothing when it is already released.
-# Scheduled workflows only run on the default branch, so merge dev into main to ship a version.
+# The same checks as ci.yml (typecheck, tests, build) run before anything is published.
+# Scheduled workflows only run on the default branch, so promote dev to main (devctl promote) to ship a version.
 on:
   push:
     tags:
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -23,8 +24,10 @@ concurrency:
 jobs:
   vsix:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # gh release create
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Decide
@@ -42,9 +45,9 @@ jobs:
           fi
           echo "go=true" >> "$GITHUB_OUTPUT"
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-      - uses: pnpm/action-setup@v4   # version comes from "packageManager" in package.json
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4   # version comes from "packageManager" in package.json
         if: steps.v.outputs.go == 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.v.outputs.go == 'true'
         with:
           node-version: 22
