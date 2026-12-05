@@ -14,6 +14,7 @@ import { normalizeContextSettings } from "./context";
 import { HardwareSampler } from "./hardware";
 import { Scanner } from "./scanner";
 import { buildSnapshot, normalizePricing, pidAlive } from "./snapshot";
+import { shouldPost, snapshotKey } from "./snapshotDiff";
 import { type WatchHandle, startWatching } from "./watcher";
 
 interface Target {
@@ -23,6 +24,7 @@ interface Target {
 
 const SETTINGS_TYPES = new Set(["setSetting", "hoLoad", "hoSave", "hoPickDir", "copyInstall", "checkUpdate", "setToken"]);
 const SAMPLE_MS = 2000;
+const HEARTBEAT_MS = 5000;
 const IDLE_TICK_MS = 60_000;
 const CAPACITY_REFRESH_MS = 5000;
 
@@ -36,6 +38,7 @@ export class Controller implements vscode.Disposable {
   private updateStatus: Omit<UpdateStatus, "mode"> = { state: "off" };
   private capacity: CapacityState = { kind: "hidden" };
   private capacityAt = 0;
+  private lastSent: { key: string; at: number } | undefined;
   private timer: NodeJS.Timeout | undefined;
   private idleTimer: NodeJS.Timeout | undefined;
   private readonly idle: IdleMonitor;
@@ -138,7 +141,7 @@ export class Controller implements vscode.Disposable {
     if (!this.scanner || this.scanner.claudeDir !== dir) {
       this.watch?.dispose();
       this.scanner = new Scanner(dir);
-      this.watch = startWatching(this.scanner, () => void this.post());
+      this.watch = startWatching(this.scanner, () => void this.post(), { isVisible: () => this.anyVisible() });
     }
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const override = (cfg.get<string[]>("repos") ?? []).filter((p) => typeof p === "string" && p.trim());
@@ -150,7 +153,7 @@ export class Controller implements vscode.Disposable {
 
   async refresh(): Promise<void> {
     await this.scanner.scan();
-    await this.post();
+    await this.post(true);
   }
 
   /** Registers a webview; returns a disposable that unregisters it. */
@@ -158,7 +161,8 @@ export class Controller implements vscode.Disposable {
     const t: Target = { webview, visible };
     this.targets.add(t);
     const sub = webview.onDidReceiveMessage((m: WebviewToHost) => {
-      if (m?.type === "ready" || m?.type === "visible") void this.post();
+      if (m?.type === "ready") void this.post(true);
+      else if (m?.type === "visible") void this.refresh();
       else if (m && typeof m === "object" && SETTINGS_TYPES.has(m.type))
         void handleSettingsMessage(m, this.settingsDeps(), (msg) => void webview.postMessage(msg));
       else if (m?.type === "refresh") void this.refresh();
@@ -235,9 +239,13 @@ export class Controller implements vscode.Disposable {
     });
   }
 
-  private async post(): Promise<void> {
+  /** force: a webview just attached/became visible or the user asked; always send. */
+  private async post(force = false): Promise<void> {
     if (this.targets.size === 0) return;
     const snapshot = await this.build();
+    const key = snapshotKey(snapshot);
+    if (!shouldPost(this.lastSent, key, snapshot.generatedAt, HEARTBEAT_MS, force)) return;
+    this.lastSent = { key, at: snapshot.generatedAt };
     const msg: HostToWebview = { type: "snapshot", snapshot };
     for (const t of this.targets) void t.webview.postMessage(msg);
   }

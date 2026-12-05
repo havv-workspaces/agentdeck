@@ -48,6 +48,9 @@ export const dayKey = (ms: number): string => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
+/** Max remembered message ids per session for streaming-duplicate detection. */
+export const SEEN_CAP = 4096;
+
 export class Store {
   readonly sessions = new Map<string, SessionAgg>();
   readonly agents = new Map<string, AgentAgg>();
@@ -88,6 +91,9 @@ export class Store {
     if (!seen) this.seen.set(u.sessionId, (seen = new Set()));
     if (seen.has(u.messageId)) return;
     seen.add(u.messageId);
+    // Streaming duplicates sit next to each other in the file, so only recent ids matter.
+    // Evict the oldest (Set keeps insertion order) to bound memory (~215 B/id otherwise).
+    if (seen.size > SEEN_CAP) seen.delete(seen.values().next().value as string);
 
     const t = fromUsage(u);
     const s = this.session(u.sessionId);

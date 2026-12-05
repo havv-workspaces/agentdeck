@@ -14,11 +14,13 @@ export interface WatchHandle {
 export function startWatching(
   scanner: Scanner,
   onChange: () => void,
-  opts: { debounceMs?: number; pollMs?: number } = {},
+  opts: { debounceMs?: number; pollMs?: number; hiddenPollMs?: number; isVisible?: () => boolean } = {},
 ): WatchHandle {
   const debounceMs = opts.debounceMs ?? 300;
   const pollMs = opts.pollMs ?? 5000;
+  const hiddenPollMs = opts.hiddenPollMs ?? 30_000;
   let timer: NodeJS.Timeout | undefined;
+  let pollTimer: NodeJS.Timeout | undefined;
   let disposed = false;
   const watchers: FSWatcher[] = [];
 
@@ -47,13 +49,21 @@ export function startWatching(
       // directory missing or recursive watch unsupported: polling covers it
     }
   }
-  const poll = setInterval(() => void run(), pollMs);
+  // Adaptive poll: pollMs while a view is visible, hiddenPollMs otherwise (no isVisible = always pollMs).
+  const schedule = () => {
+    if (disposed) return;
+    const visible = opts.isVisible ? opts.isVisible() : true;
+    pollTimer = setTimeout(() => {
+      void run().finally(schedule);
+    }, visible ? pollMs : Math.max(pollMs, hiddenPollMs));
+  };
+  schedule();
   void run();
 
   return {
     dispose() {
       disposed = true;
-      clearInterval(poll);
+      if (pollTimer) clearTimeout(pollTimer);
       if (timer) clearTimeout(timer);
       for (const w of watchers) w.close();
     },
