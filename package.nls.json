@@ -27,5 +27,7 @@
   "setting.idleWarning.idleMinutes": "Minutes a live session must be idle before the warning (1-1440).",
   "setting.idleWarning.threshold": "Context percent (1-100) from which to warn. 0 = use remindAt of the session-handoff plugin (default 70).",
   "setting.idleWarning.recentMinutes": "A handoff newer than this many minutes counts as recent (no warning).",
-  "setting.idleWarning.cooldownMinutes": "Minimum minutes between two warnings for the same session (it also needs about 5 points more context)."
+  "setting.idleWarning.cooldownMinutes": "Minimum minutes between two warnings for the same session (it also needs about 5 points more context).",
+  "capabilities.untrusted": "In an untrusted workspace the update, Claude folder, capacity file and repo list settings are ignored; only user-level values apply.",
+  "capabilities.virtual": "Workspace-specific features (repo grouping from .gitmodules) are limited in virtual workspaces; usage data is read from the local Claude folder."
 }

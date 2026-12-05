@@ -79,6 +79,8 @@ export class UpdateError extends Error {
     readonly retryAfterMs?: number,
     /** HTTP status when the failure came from GitHub */
     readonly status?: number,
+    /** stable code the UI maps to a localized message */
+    readonly code?: "no-checksum",
   ) {
     super(message);
   }
@@ -142,7 +144,7 @@ async function getAsset(fetch: Fetch, repo: string, token: string, a: ReleaseAss
 
 const HEX64 = /\b[0-9a-f]{64}\b/i;
 
-/** Expected sha256 from the asset digest ("sha256:<hex>") or from a sidecar file; null when none. */
+/** Expected sha256 from the asset digest ("sha256:<hex>") or from a sidecar file; null when none (caller must refuse). */
 async function expectedSha(fetch: Fetch, repo: string, token: string, c: Candidate, now: number): Promise<string | null> {
   const d = /^sha256:([0-9a-f]{64})$/i.exec(c.vsix.digest ?? "");
   if (d) return d[1]!.toLowerCase();
@@ -156,13 +158,14 @@ async function expectedSha(fetch: Fetch, repo: string, token: string, c: Candida
   throw new UpdateError("checksum file has no usable hash");
 }
 
-/** Downloads and verifies the vsix (length, size cap, SHA256 when published). Returns the bytes. */
+/** Downloads and verifies the vsix (length, size cap, SHA256 required). Fails closed when no checksum is published. */
 export async function downloadVerified(fetch: Fetch, repo: string, token: string, c: Candidate, now = Date.now()): Promise<Buffer> {
   if (c.vsix.size <= 0 || c.vsix.size > MAX_VSIX_BYTES) throw new UpdateError("update asset has an invalid size");
   const want = await expectedSha(fetch, repo, token, c, now);
+  if (!want) throw new UpdateError("release publishes no checksum, update refused", undefined, undefined, "no-checksum");
   const buf = await getAsset(fetch, repo, token, c.vsix, now);
   if (buf.length !== c.vsix.size) throw new UpdateError("downloaded size does not match the release asset");
-  if (want && createHash("sha256").update(buf).digest("hex") !== want) throw new UpdateError("SHA256 mismatch, update discarded");
+  if (createHash("sha256").update(buf).digest("hex") !== want) throw new UpdateError("SHA256 mismatch, update discarded");
   return buf;
 }
 

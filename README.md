@@ -61,7 +61,7 @@ Every session with usage data shows a context bar and a one-line recommendation:
 
 ## Self-update (off by default)
 
-`agentdeck.update.mode`: `off` (default, no network) / `notify` (asks before installing) / `auto` (downloads, checks size and SHA-256, installs through VS Code; you press Reload). Source: the GitHub Releases of `agentdeck.update.repo` (default `havv-workspaces/agentdeck`), checked at startup and every `agentdeck.update.intervalHours` (24). It only ever moves to a newer version.
+`agentdeck.update.mode`: `off` (default, no network) / `notify` (asks before installing) / `auto` (downloads, checks size and SHA-256, installs through VS Code; you press Reload). Source: the GitHub Releases of `agentdeck.update.repo` (default `havv-workspaces/agentdeck`), checked at startup and every `agentdeck.update.intervalHours` (24). It only ever moves to a newer version. A release without a SHA-256 checksum (asset `digest` or `.sha256` file) is refused. The update, `claudeDir`, `capacityPath` and `repos` settings are machine-scoped: only user settings count, a workspace `.vscode/settings.json` cannot change them, and they are restricted in untrusted workspaces.
 
 **Current limitation:** this version always asks for a GitHub token before checking (store it with `AgentDeck: Set GitHub Token` or via the `GITHUB_TOKEN` environment variable; it is kept in VS Code SecretStorage and never goes through the webview). The repository is public now, so token-less checks are possible but are not implemented yet. Without a token nothing is requested. The extension does not run `gh` and does not read credential files.
 

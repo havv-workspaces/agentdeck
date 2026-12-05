@@ -27,5 +27,7 @@
   "setting.idleWarning.idleMinutes": "Số phút phiên đang sống phải rảnh trước khi cảnh báo (1-1440).",
   "setting.idleWarning.threshold": "% ngữ cảnh (1-100) bắt đầu cảnh báo. 0 = theo remindAt của plugin session-handoff (mặc định 70).",
   "setting.idleWarning.recentMinutes": "Handoff mới hơn số phút này được coi là gần đây (không cảnh báo).",
-  "setting.idleWarning.cooldownMinutes": "Số phút tối thiểu giữa hai lần cảnh báo cho cùng một phiên (còn cần ngữ cảnh tăng thêm khoảng 5 điểm %)."
+  "setting.idleWarning.cooldownMinutes": "Số phút tối thiểu giữa hai lần cảnh báo cho cùng một phiên (còn cần ngữ cảnh tăng thêm khoảng 5 điểm %).",
+  "capabilities.untrusted": "Trong workspace không tin cậy, các cài đặt cập nhật, thư mục Claude, file capacity và danh sách repo bị bỏ qua; chỉ dùng giá trị mức người dùng.",
+  "capabilities.virtual": "Tính năng theo workspace (gom repo từ .gitmodules) bị hạn chế trong workspace ảo; dữ liệu sử dụng đọc từ thư mục Claude cục bộ."
 }

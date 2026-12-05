@@ -4,6 +4,7 @@ import { describeUpdateError } from "../src/i18n/updateError";
 import {
   type Fetch,
   type FetchResponse,
+  UpdateError,
   applyUpdate,
   checkForUpdate,
   enableAutoUpdate,
@@ -169,17 +170,23 @@ describe("applyUpdate", () => {
     expect(s.install).toHaveBeenCalledWith("/store/agentdeck-0.2.0.vsix");
   });
 
-  it("works without any checksum (size check only)", async () => {
+  it("fails closed without any checksum: nothing saved or installed, coded error", async () => {
     const s = setup();
-    await run(s);
-    expect(s.install).toHaveBeenCalledTimes(1);
+    const err = (await run(s).catch((e: unknown) => e)) as UpdateError;
+    expect(err).toBeInstanceOf(UpdateError);
+    expect(err.code).toBe("no-checksum");
+    expect(err.message).not.toContain(TOKEN);
+    expect(s.save).not.toHaveBeenCalled();
+    expect(s.install).not.toHaveBeenCalled();
+    expect(describeUpdateError("en", { code: err.code, repo })).toMatch(/no SHA-256/);
+    expect(describeUpdateError("vi", { code: err.code, repo })).toMatch(/SHA-256/);
   });
 
   it("rejects digest mismatch and size mismatch; installs nothing", async () => {
     const bad = setup({ digest: `sha256:${"0".repeat(64)}` });
     await expect(run(bad)).rejects.toThrow(/SHA256/);
     expect(bad.install).not.toHaveBeenCalled();
-    const sz = setup({ body: Buffer.from("short") });
+    const sz = setup({ body: Buffer.from("short"), digest: `sha256:${sha}` });
     await expect(run(sz)).rejects.toThrow(/size/);
     expect(sz.install).not.toHaveBeenCalled();
     const huge = setup({ size: 200 * 1024 * 1024 });

@@ -97,6 +97,8 @@ Mặc định TẮT (`agentdeck.update.mode` = `off`, không gọi mạng). Ngu�
 
 **Bật nhanh:** nút "Bật tự cập nhật" ở panel hoặc trang Cài đặt, hoặc lệnh `AgentDeck: Enable Auto-update`. Nếu chưa có token, VS Code hiện hộp nhập mật khẩu để dán token; huỷ thì KHÔNG bật. Sau đó đặt `agentdeck.update.mode = auto` (Global), kiểm tra ngay và báo kết quả. Tắt bằng nút "Tắt" hoặc `AgentDeck: Disable Auto-update`.
 
+**Bảo mật:** bản phát hành không có checksum SHA256 (`digest` của asset hoặc file `.sha256`) bị từ chối, không cài. Các cài đặt update.*, `claudeDir`, `capacityPath`, `repos` có scope machine: chỉ đọc từ user settings, `.vscode/settings.json` của workspace không đổi được, và bị hạn chế trong workspace không tin cậy.
+
 **Chế độ:** `notify` (hỏi trước khi cài, có nút Cập nhật / Bỏ qua phiên bản này) hoặc `auto` (tự tải, kiểm tra kích thước và SHA256, lưu vào globalStorage, cài bằng VS Code; việc Reload do bạn bấm).
 
 **Token (hạn chế hiện tại).** Bản này luôn cần một GitHub token trước khi kiểm tra cập nhật; repo đã công khai nên kiểm tra không cần token là khả thi nhưng chưa được cài đặt. Lưu token bằng lệnh `AgentDeck: Set GitHub Token` (SecretStorage của VS Code; để trống = xoá) hoặc biến môi trường `GITHUB_TOKEN` trước khi mở VS Code. Không có token thì không gọi gì cả và panel ghi "chưa có token". Extension không chạy `gh` và không đọc file credential. Lỗi 404/401/403 hiện hướng dẫn rõ trong panel và khi bấm "Kiểm tra cập nhật ngay" (không in token hay tên tài khoản).

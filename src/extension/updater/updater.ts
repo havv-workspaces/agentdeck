@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import { type Lang, type StringKey, t } from "../../i18n/strings";
 import { describeUpdateError } from "../../i18n/updateError";
 import type { UpdateStatus } from "../../shared/protocol";
+import { readMachineSetting } from "../machineConfig";
 import {
   type Candidate,
   UpdateError,
@@ -76,7 +77,7 @@ export class Updater implements vscode.Disposable {
   private schedule(ms: number): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.ctx.extensionMode === vscode.ExtensionMode.Development || normalizeMode(this.cfg().get("mode")) === "off") {
+    if (this.ctx.extensionMode === vscode.ExtensionMode.Development || normalizeMode(readMachineSetting<string>(this.cfg(), "mode")) === "off") {
       this.set({ state: "off" });
       return;
     }
@@ -93,10 +94,10 @@ export class Updater implements vscode.Disposable {
     this.running = true;
     let retryAfter: number | undefined;
     try {
-      const mode = normalizeMode(this.cfg().get("mode"));
+      const mode = normalizeMode(readMachineSetting<string>(this.cfg(), "mode"));
       if (mode === "off") return this.set({ state: "off" });
       const token = await this.token();
-      const repo = (this.cfg().get<string>("repo") ?? "").trim() || DEFAULT_REPO;
+      const repo = (readMachineSetting<string>(this.cfg(), "repo") ?? "").trim() || DEFAULT_REPO;
       const current = String(this.ctx.extension.packageJSON.version ?? "0.0.0");
       const r = await runCheck({ mode, fetch: fetch as unknown as Fetch, repo, token, current });
       if (r.kind === "off") return this.set({ state: "off" });
@@ -124,7 +125,7 @@ export class Updater implements vscode.Disposable {
       this.set({ state: "error" });
     } finally {
       this.running = false;
-      const interval = normalizeIntervalMs(this.cfg().get("intervalHours"));
+      const interval = normalizeIntervalMs(readMachineSetting<number>(this.cfg(), "intervalHours"));
       this.schedule(nextDelayMs(interval, this.failures, retryAfter));
     }
   }
@@ -160,7 +161,7 @@ export class Updater implements vscode.Disposable {
     } catch (e) {
       this.failures++;
       this.set({ state: "error" });
-      const reason = e instanceof UpdateError && e.status !== undefined ? describeUpdateError(this.lang(), { status: e.status, repo }) : e instanceof Error ? e.message : "unknown";
+      const reason = e instanceof UpdateError && e.status !== undefined ? describeUpdateError(this.lang(), { status: e.status, repo }) : e instanceof UpdateError && e.code ? describeUpdateError(this.lang(), { code: e.code, repo }) : e instanceof Error ? e.message : "unknown";
       void vscode.window.showWarningMessage(this.tr("ext.update.failed", { reason }));
       return;
     }
@@ -201,7 +202,7 @@ export class Updater implements vscode.Disposable {
 
   /** "Check now" from the Settings page. Mode off: no network, just tell the user. */
   async checkNow(): Promise<void> {
-    if (normalizeMode(this.cfg().get("mode")) === "off") {
+    if (normalizeMode(readMachineSetting<string>(this.cfg(), "mode")) === "off") {
       void vscode.window.showInformationMessage(this.tr("ext.update.off"));
       return;
     }

@@ -4,11 +4,14 @@ import { type Lang, t } from "./strings";
 // and a retry hint: no token, no account name, no response body can reach the message.
 export interface UpdateErrorInfo {
   status?: number;
+  /** stable error code from UpdateError */
+  code?: "no-checksum";
   repo: string;
   retryMin?: number;
 }
 
 export function describeUpdateError(lang: Lang, e: UpdateErrorInfo): string {
+  if (e.code === "no-checksum") return t(lang, "update.err.noChecksum");
   const status = e.status;
   if (status === undefined) return t(lang, "update.err.network");
   if (status === 404) return t(lang, "update.err.notFound", { repo: e.repo, status });

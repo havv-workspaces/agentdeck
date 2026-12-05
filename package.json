@@ -18,6 +18,24 @@
     "Other"
   ],
   "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "%capabilities.untrusted%",
+      "restrictedConfigurations": [
+        "agentdeck.update.mode",
+        "agentdeck.update.repo",
+        "agentdeck.update.intervalHours",
+        "agentdeck.claudeDir",
+        "agentdeck.capacityPath",
+        "agentdeck.repos"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "%capabilities.virtual%"
+    }
+  },
   "activationEvents": [
     "onStartupFinished"
   ],
@@ -81,6 +99,7 @@
           "description": "%setting.language%"
         },
         "agentdeck.update.mode": {
+          "scope": "machine",
           "type": "string",
           "enum": ["off", "notify", "auto"],
           "enumDescriptions": ["%setting.update.mode.off%", "%setting.update.mode.notify%", "%setting.update.mode.auto%"],
@@ -88,11 +107,13 @@
           "description": "%setting.update.mode%"
         },
         "agentdeck.update.repo": {
+          "scope": "machine",
           "type": "string",
           "default": "havv-workspaces/agentdeck",
           "description": "%setting.update.repo%"
         },
         "agentdeck.update.intervalHours": {
+          "scope": "machine",
           "type": "number",
           "default": 24,
           "minimum": 1,
@@ -130,11 +151,13 @@
           "description": "%setting.idleWarning.cooldownMinutes%"
         },
         "agentdeck.claudeDir": {
+          "scope": "machine",
           "type": "string",
           "default": "",
           "description": "%setting.claudeDir%"
         },
         "agentdeck.repos": {
+          "scope": "machine",
           "type": "array",
           "items": {
             "type": "string"
@@ -143,6 +166,7 @@
           "description": "%setting.repos%"
         },
         "agentdeck.capacityPath": {
+          "scope": "machine",
           "type": "string",
           "default": "",
           "description": "%setting.capacityPath%"

@@ -5,6 +5,7 @@ import { type Lang, parseLangSetting, resolveLang, sessionLabel, t } from "../i1
 import { type Candidate, HANDOFF_COMMAND, IdleMonitor, normalizeIdleSettings } from "./idleWarning";
 import { effectiveHandoffConfig, recentHandoff, resolveHandoffDir } from "./handoff/resolver";
 import type { CapacityState, HostToWebview, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
+import { readMachineSetting } from "./machineConfig";
 import { normalizeMode } from "./updater/core";
 import { claudeHomeDir } from "./handoff/config";
 import { type SettingsDeps, handleSettingsMessage } from "./settingsService";
@@ -137,14 +138,14 @@ export class Controller implements vscode.Disposable {
 
   private async configure(): Promise<void> {
     const cfg = this.cfg();
-    const dir = (cfg.get<string>("claudeDir") ?? "").trim() || join(homedir(), ".claude");
+    const dir = (readMachineSetting<string>(cfg, "claudeDir") ?? "").trim() || join(homedir(), ".claude");
     if (!this.scanner || this.scanner.claudeDir !== dir) {
       this.watch?.dispose();
       this.scanner = new Scanner(dir);
       this.watch = startWatching(this.scanner, () => void this.post(), { isVisible: () => this.anyVisible() });
     }
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    const override = (cfg.get<string[]>("repos") ?? []).filter((p) => typeof p === "string" && p.trim());
+    const override = (readMachineSetting<string[]>(cfg, "repos") ?? []).filter((p) => typeof p === "string" && p.trim());
     const paths = override.length ? override : root ? await loadSubmodules(root) : [];
     this.repoPaths = paths;
     this.assigner = new RepoAssigner(paths, root);
@@ -210,7 +211,7 @@ export class Controller implements vscode.Disposable {
     const now = Date.now();
     if (now - this.capacityAt > CAPACITY_REFRESH_MS) {
       this.capacityAt = now;
-      this.capacity = await readCapacityFile((this.cfg().get<string>("capacityPath") ?? "").trim());
+      this.capacity = await readCapacityFile((readMachineSetting<string>(this.cfg(), "capacityPath") ?? "").trim());
     }
     return this.capacity;
   }
@@ -233,7 +234,7 @@ export class Controller implements vscode.Disposable {
       lang: this.lang(),
       langSetting: parseLangSetting(cfg.get("language")) ?? "auto",
       idle: this.idleSettings(),
-      update: { ...this.updateStatus, mode: normalizeMode(vscode.workspace.getConfiguration("agentdeck.update").get("mode")) },
+      update: { ...this.updateStatus, mode: normalizeMode(readMachineSetting<string>(vscode.workspace.getConfiguration("agentdeck.update"), "mode")) },
       isAlive: pidAlive,
       now: Date.now(),
     });
