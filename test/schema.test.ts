@@ -9,7 +9,7 @@ const schema = JSON.parse(readFileSync(join(__dirname, "fixtures", "handoff", "s
 const Ctor = ((Ajv2020 as unknown as { default?: typeof Ajv2020 }).default ?? Ajv2020) as typeof Ajv2020;
 const validate = new Ctor({ strict: false }).compile(schema);
 
-// [key, value, valid] (same vectors as the plugin's own schema test, commit c724bdf)
+// [key, value, valid] (same vectors as the plugin's own schema test; fixture at commit ef22dfe, plugin 0.2.1)
 const CASES: [string, unknown, boolean][] = [
   ["mode", "off", true], ["mode", "remind", true], ["mode", "auto", true], ["mode", "bogus", false], ["mode", 1, false],
   ["remindAt", 50, true], ["remindAt", 100, true], ["remindAt", 0.5, true], ["remindAt", 0, false], ["remindAt", 101, false], ["remindAt", "70", false], ["remindAt", -1, false],

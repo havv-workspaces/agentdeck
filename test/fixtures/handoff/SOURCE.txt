@@ -1,5 +1,6 @@
 owner-example.json: verbatim example from the session-handoff README ("Vi du cua chu repo"), repo session-handoff commit 820f2e5.
-session-handoff.config.schema.json: verbatim copy of schema/session-handoff.config.schema.json from repo session-handoff, commit c724bdf
-(plugin 0.2.0: adds archiveAfterDays, maxHandoffTokens; earlier versions: fb6a444 continueMode, 6492b4f). Validation rules mirror
-scripts/lib/config.ts at that commit.
+session-handoff.config.schema.json: verbatim copy of schema/session-handoff.config.schema.json from repo session-handoff, commit ef22dfe
+(plugin 0.2.1: project file untrusted: mode/remindAt/autoAt/contextWindow/continue/continueMode/maxChain/gitnexusIndex honoured only in the
+user file, project handoffDir relative inside the repo, user handoffDir denylist; the schema change is the description text only).
+Earlier: c724bdf (0.2.0 archiveAfterDays, maxHandoffTokens), fb6a444 continueMode, 6492b4f. Validation rules mirror scripts/lib/config.ts at ef22dfe.
 The contract (cases) is cross-checked in test/schema.test.ts with ajv (devDependency only).

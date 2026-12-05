@@ -78,7 +78,7 @@ export interface IdleHandoffConfig {
 }
 
 /**
- * Effective config for a cwd: defaults < user file < <root repo>/.claude < <scope root>/.claude (later wins),
+ * Effective config for a cwd: defaults < user file < <root repo>/.claude < <scope root>/.claude (later wins; project files cannot set mode/remindAt/autoAt/...),
  * valid keys only; remindAt >= autoAt falls back to 70/85 like the plugin. `claudeHome` = $CLAUDE_CONFIG_DIR or ~/.claude.
  */
 export async function effectiveHandoffConfig(cwd: string, claudeHome: string = claudeHomeDir()): Promise<IdleHandoffConfig> {
@@ -93,7 +93,8 @@ export async function effectiveHandoffConfig(cwd: string, claudeHome: string = c
   if (rootRepo !== scopeRoot) files.push(join(rootRepo, ".claude", "session-handoff.json"));
   files.push(join(scopeRoot, ".claude", "session-handoff.json"));
   let c = { ...HANDOFF_DEFAULTS };
-  for (const f of files) c = { ...c, ...(await readScopeFile(f)).values };
+  // plugin 0.2.1: project files are untrusted (user-only keys ignored, handoffDir relative inside the repo)
+  for (const [i, f] of files.entries()) c = { ...c, ...(await readScopeFile(f, { project: i > 0, claudeHome })).values };
   if (c.remindAt >= c.autoAt) c = { ...c, remindAt: HANDOFF_DEFAULTS.remindAt, autoAt: HANDOFF_DEFAULTS.autoAt };
   return { handoffDir: c.handoffDir, perSubmodule: c.perSubmodule, remindAt: c.remindAt };
 }

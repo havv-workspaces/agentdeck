@@ -12,7 +12,7 @@ A VS Code extension that shows how you use [Claude Code](https://claude.com/clau
 - **Sessions:** each running session is a card with title, model, status (busy/waiting), a context bar with 70%/85% marks and a short recommendation (OK / consider `/compact` / strong warning). Closed sessions can be shown on demand.
 - **Idle-session warning:** a local VS Code notification when a live session is at a high context level, has been idle for a while and has no recent handoff (see [session-handoff](https://github.com/havv-workspaces/session-handoff)). No network, no usage cost, never runs `claude`.
 - **Subagents and hardware:** subagent progress, machine RAM/CPU, and an optional capacity block read from a `capacity.json` written by [llm-bench](https://github.com/havv-workspaces/llm-bench).
-- **Settings page** (gear button): language, update mode, context windows and thresholds, idle-warning options, and an editor for the session-handoff plugin's own config file.
+- **Settings page** (gear button): language, update mode, context windows and thresholds, idle-warning options, and an editor for the session-handoff plugin's own config file. Plugin 0.2.1 rules apply: `mode`, `remindAt`, `autoAt`, `contextWindow`, `continue`, `continueMode`, `maxChain` and `gitnexusIndex` are only effective in the User scope (hidden with a note in Workspace/Submodule); a project `handoffDir` must be relative inside the repo; sensitive user `handoffDir` locations are refused.
 - **Bilingual UI:** Vietnamese and English (`agentdeck.language`: `auto` / `vi` / `en`, switchable from the header).
 
 ## Privacy

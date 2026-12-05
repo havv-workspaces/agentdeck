@@ -159,6 +159,8 @@ export interface HandoffState {
   present: string[];
   /** known keys present but invalid (the plugin ignores them) */
   invalid: string[];
+  /** project scope: user-only keys present in the file; the plugin ignores them there (honoured only in the user file) */
+  ignored: string[];
   /** file exists but is not a JSON object: saving is refused */
   broken: boolean;
   /** file values over the plugin defaults */

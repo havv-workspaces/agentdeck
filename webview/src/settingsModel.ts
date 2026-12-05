@@ -1,4 +1,6 @@
-import type { HandoffValues } from "../../src/shared/protocol";
+import type { HandoffScope, HandoffValues } from "../../src/shared/protocol";
+import { isGlobalDir } from "../../src/shared/handoffDir";
+import { isUserOnlyKey } from "../../src/shared/userOnly";
 
 // Pure helpers for the Settings page (kept out of the component so they can be unit-tested).
 
@@ -81,4 +83,16 @@ export function payloadFromForm(f: HandoffForm): Record<string, unknown> {
     gitnexusIndex: f.gitnexusIndex,
     language: f.language,
   };
+}
+
+/**
+ * Payload for a scope. A project file (workspace/submodule) never carries the user-only keys (the plugin ignores them
+ * there) and only a relative handoffDir (a global/absolute folder is set in the user file).
+ */
+export function payloadForScope(f: HandoffForm, scope: HandoffScope): Record<string, unknown> {
+  const p = payloadFromForm(f);
+  if (scope.kind === "user") return p;
+  for (const k of Object.keys(p)) if (isUserOnlyKey(k)) delete p[k];
+  if (isGlobalDir(f.handoffDir.trim().replace(/\\/g, "/"))) delete p.handoffDir;
+  return p;
 }

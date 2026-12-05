@@ -1,12 +1,13 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { HandoffScope, HandoffValues, PluginStatus } from "../../shared/protocol";
 import { normPath } from "../assign";
-import { GLOBAL_DEFAULT_DIR, normalizeHandoffDir } from "../../shared/handoffDir";
+import { GLOBAL_DEFAULT_DIR, dirKind, normalizeHandoffDir } from "../../shared/handoffDir";
+import { USER_ONLY_KEYS, isUserOnlyKey } from "../../shared/userOnly";
 
 // Reader/writer for the session-handoff plugin's config file (session-handoff.json).
-// Rules mirror the plugin's scripts/lib/config.ts (repo session-handoff, commit 820f2e5): the plugin
+// Rules mirror the plugin's scripts/lib/config.ts (repo session-handoff, commit ef22dfe, plugin 0.2.1): the plugin
 // owns this file's format; agentdeck only edits it. Values are never logged.
 
 export const CONFIG_FILE = "session-handoff.json";
@@ -31,7 +32,7 @@ const KEYS = Object.keys(HANDOFF_DEFAULTS) as (keyof HandoffValues)[];
 const isKey = (k: string): k is keyof HandoffValues => (KEYS as string[]).includes(k);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-export type ErrorCode = "enum" | "pct" | "order" | "bool" | "maxChain" | "int" | "contextWindow" | "handoffDir" | "json" | "scope" | "write" | "unknown";
+export type ErrorCode = "enum" | "pct" | "order" | "bool" | "maxChain" | "int" | "contextWindow" | "handoffDir" | "handoffDirProject" | "handoffDirSensitive" | "json" | "scope" | "write" | "unknown";
 export interface FieldError {
   field: string;
   code: ErrorCode;
@@ -40,8 +41,49 @@ export interface FieldError {
 const okWin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 1000 && n <= 1e9;
 const okEnum = (v: unknown, allowed: readonly string[]): boolean => typeof v === "string" && allowed.includes(v);
 
+/**
+ * Which file the values belong to. The plugin treats the project file as untrusted (it can come from a clone):
+ * user-only keys are ignored there and handoffDir must be a relative path inside the repo.
+ * The user file may use ~ / absolute handoffDir, except sensitive locations.
+ */
+export interface CheckOpts {
+  project?: boolean;
+  /** user home (for ~ and the denylist); default os.homedir() */
+  home?: string;
+  /** $CLAUDE_CONFIG_DIR or ~/.claude */
+  claudeHome?: string;
+  /** default process.platform; "win32" compares paths case-insensitively */
+  platform?: NodeJS.Platform;
+}
+
+const SENSITIVE_UNDER_CLAUDE = ["commands", "skills", "agents", "hooks", "plugins"];
+const SENSITIVE_UNDER_HOME = [".ssh", ".config", ".aws", ".gnupg"];
+
+/** Why `normalized` (a user-file handoffDir: ~, ~/..., or absolute) must not receive handoff files, or null. Lexical check. */
+export function sensitiveDirReason(normalized: string, opts: CheckOpts = {}): string | null {
+  const kind = dirKind(normalized);
+  if (kind === "rel") return null;
+  const platform = opts.platform ?? process.platform;
+  const home = opts.home ?? homedir();
+  const fold = (p: string): string => (platform === "win32" ? p.toLowerCase() : p);
+  const abs = kind === "home" ? join(home, ...normalized.slice(1).split("/").filter(Boolean)) : resolve(normalized);
+  const target = fold(abs);
+  const within = (root: string): boolean => {
+    const r = relative(fold(root), target);
+    return r === "" || (!r.startsWith("..") && !isAbsolute(r));
+  };
+  const claudes = [...new Set([join(home, ".claude"), ...(opts.claudeHome ? [opts.claudeHome] : [])])];
+  for (const c of claudes) {
+    for (const s of SENSITIVE_UNDER_CLAUDE) if (within(join(c, s))) return `~/.claude/${s}`;
+    const rel = relative(fold(c), target);
+    if (rel && !rel.startsWith("..") && !isAbsolute(rel) && /^settings[^\\/]*\.json(?:[\\/]|$)/i.test(rel)) return "~/.claude/settings*.json";
+  }
+  for (const s of SENSITIVE_UNDER_HOME) if (within(join(home, s))) return `~/${s}`;
+  return null;
+}
+
 /** Validates ONE key; returns the normalized value or an error code. */
-function checkKey(k: keyof HandoffValues, v: unknown): { ok: true; value: unknown } | { ok: false; code: ErrorCode } {
+function checkKey(k: keyof HandoffValues, v: unknown, opts: CheckOpts = {}): { ok: true; value: unknown } | { ok: false; code: ErrorCode } {
   switch (k) {
     case "mode":
       return okEnum(v, ["off", "remind", "auto"]) ? { ok: true, value: v } : { ok: false, code: "enum" };
@@ -70,31 +112,47 @@ function checkKey(k: keyof HandoffValues, v: unknown): { ok: true; value: unknow
       return { ok: false, code: "contextWindow" };
     case "handoffDir": {
       const n = normalizeHandoffDir(v);
-      return n ? { ok: true, value: n } : { ok: false, code: "handoffDir" };
+      if (!n) return { ok: false, code: "handoffDir" };
+      if (opts.project) {
+        // relative, inside the repo, never inside .git
+        if (dirKind(n) !== "rel" || /^\.git(\/|$)/i.test(n)) return { ok: false, code: "handoffDirProject" };
+      } else if (opts.project === false && sensitiveDirReason(n, opts)) return { ok: false, code: "handoffDirSensitive" };
+      return { ok: true, value: n };
     }
   }
 }
 
 /** Strict validation for saving: any bad known key is an error (the plugin would silently fall back). */
-export function validateIncoming(raw: unknown): { value: Partial<HandoffValues>; errors: FieldError[] } {
+export function validateIncoming(raw: unknown, opts: CheckOpts = {}): { value: Partial<HandoffValues>; errors: FieldError[]; ignored: string[] } {
   const value: Record<string, unknown> = {};
   const errors: FieldError[] = [];
-  if (!isObj(raw)) return { value: {}, errors: [{ field: "config", code: "json" }] };
+  const ignored: string[] = [];
+  if (!isObj(raw)) return { value: {}, errors: [{ field: "config", code: "json" }], ignored };
   for (const k of Object.keys(raw)) {
     if (!isKey(k)) continue; // unknown keys from the webview are ignored, never written
-    const r = checkKey(k, raw[k]);
+    if (opts.project && isUserOnlyKey(k)) {
+      ignored.push(k); // the plugin ignores these in a project file: never validated, never written there
+      continue;
+    }
+    const r = checkKey(k, raw[k], opts);
     if (r.ok) value[k] = r.value;
     else errors.push({ field: k, code: r.code });
   }
-  return { value: value as Partial<HandoffValues>, errors };
+  return { value: value as Partial<HandoffValues>, errors, ignored };
 }
+
+const optsFor = (scope: HandoffScope, env: ScopeEnv): CheckOpts => ({ project: scope.kind !== "user", home: env.userHome, claudeHome: env.claudeHome });
 
 export interface ScopeEnv {
   claudeHome: string;
+  /** user home for ~ and the sensitive-location check; default os.homedir() */
+  userHome?: string;
   workspaceRoot: string | undefined;
   /** repos known to agentdeck (agentdeck.repos or .gitmodules) */
   repos: string[];
 }
+
+export { USER_ONLY_KEYS };
 
 export function claudeHomeDir(env: NodeJS.ProcessEnv = process.env): string {
   return env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
@@ -130,25 +188,27 @@ export interface ReadResult {
   invalid: string[];
   /** file exists but is not a JSON object: do not overwrite */
   broken: boolean;
+  /** project files only: user-only keys present that the plugin ignores */
+  ignored: string[];
 }
 
-export async function readScopeFile(file: string): Promise<ReadResult> {
+export async function readScopeFile(file: string, opts: CheckOpts = {}): Promise<ReadResult> {
   let text: string;
   try {
     text = await readFile(file, "utf8");
   } catch {
-    return { exists: false, present: [], values: {}, invalid: [], broken: false };
+    return { exists: false, present: [], values: {}, invalid: [], broken: false, ignored: [] };
   }
   let raw: unknown;
   try {
     raw = JSON.parse(text.replace(/^﻿/, ""));
   } catch {
-    return { exists: true, present: [], values: {}, invalid: [], broken: true };
+    return { exists: true, present: [], values: {}, invalid: [], broken: true, ignored: [] };
   }
-  if (!isObj(raw)) return { exists: true, present: [], values: {}, invalid: [], broken: true };
+  if (!isObj(raw)) return { exists: true, present: [], values: {}, invalid: [], broken: true, ignored: [] };
   const present = Object.keys(raw).filter(isKey);
-  const { value, errors } = validateIncoming(raw);
-  return { exists: true, present, values: value, invalid: errors.map((e) => e.field), broken: false };
+  const { value, errors, ignored } = validateIncoming(raw, opts);
+  return { exists: true, present, values: value, invalid: errors.map((e) => e.field), broken: false, ignored };
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -163,10 +223,17 @@ export type SaveResult = { ok: true; file: string } | { ok: false; errors: Field
 export async function saveScope(scope: HandoffScope, incoming: unknown, env: ScopeEnv): Promise<SaveResult> {
   const target = resolveScopeFile(scope, env);
   if (!target.ok) return { ok: false, errors: [{ field: "scope", code: "scope" }] };
-  const { value, errors } = validateIncoming(incoming);
+  const opts = optsFor(scope, env);
+  let payload = incoming;
+  // a project file cannot hold a global folder: the untouched default means "not set", not an error
+  if (opts.project && isObj(payload) && payload.handoffDir === HANDOFF_DEFAULTS.handoffDir) {
+    const { handoffDir: _unset, ...rest } = payload;
+    payload = rest;
+  }
+  const { value, errors } = validateIncoming(payload, opts);
   if (errors.length) return { ok: false, errors };
 
-  const existing = await readScopeFile(target.file);
+  const existing = await readScopeFile(target.file, opts);
   if (existing.broken) return { ok: false, errors: [{ field: "file", code: "json" }] };
 
   const effective = { ...HANDOFF_DEFAULTS, ...existing.values, ...value };
@@ -203,12 +270,13 @@ export async function saveScope(scope: HandoffScope, incoming: unknown, env: Sco
  * when inside it, otherwise an absolute path (global folder). null when the plugin would reject it
  * (".." segments, system or top-level directories).
  */
-export function dirFromPicked(base: string | undefined, picked: string): string | null {
+export function dirFromPicked(base: string | undefined, picked: string, opts: CheckOpts = {}): string | null {
+  const ok = (d: string | null): string | null => (d && checkKey("handoffDir", d, opts).ok ? d : null);
   if (base) {
-    const rel = relativeUnder(base, picked);
+    const rel = ok(relativeUnder(base, picked));
     if (rel) return rel;
   }
-  return normalizeHandoffDir(picked);
+  return opts.project ? null : ok(normalizeHandoffDir(picked));
 }
 
 /** Folder chosen in a dialog -> posix path relative to `base`; null when outside base, equal to it, or invalid. */

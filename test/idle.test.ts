@@ -89,13 +89,17 @@ describe("resolver mirrors the plugin's paths.ts", () => {
     expect((await effectiveHandoffConfig(sub, claudeHome)).remindAt).toBe(60);
     await mkdir(join(top, ".claude"), { recursive: true });
     await writeFile(join(top, ".claude", "session-handoff.json"), JSON.stringify({ remindAt: 55, perSubmodule: true }));
+    expect((await effectiveHandoffConfig(sub, claudeHome)).remindAt).toBe(60); // project remindAt ignored (plugin 0.2.1)
     await mkdir(join(sub, ".claude"), { recursive: true });
     await writeFile(join(sub, ".claude", "session-handoff.json"), JSON.stringify({ handoffDir: "docs/handoff" }));
-    expect(await effectiveHandoffConfig(sub, claudeHome)).toEqual({ handoffDir: "docs/handoff", perSubmodule: true, remindAt: 55 });
-    await writeFile(join(sub, ".claude", "session-handoff.json"), JSON.stringify({ remindAt: 90, autoAt: 80 }));
+    expect(await effectiveHandoffConfig(sub, claudeHome)).toEqual({ handoffDir: "docs/handoff", perSubmodule: true, remindAt: 60 });
+    await writeFile(join(claudeHome, "session-handoff.json"), JSON.stringify({ remindAt: 90, autoAt: 80 }));
     expect((await effectiveHandoffConfig(sub, claudeHome)).remindAt).toBe(70); // both reset like the plugin
+    await writeFile(join(claudeHome, "session-handoff.json"), JSON.stringify({ remindAt: 60, handoffDir: "~/u" }));
     await writeFile(join(sub, ".claude", "session-handoff.json"), "{ broken");
-    expect((await effectiveHandoffConfig(sub, claudeHome)).remindAt).toBe(55); // broken layer ignored
+    expect((await effectiveHandoffConfig(sub, claudeHome)).remindAt).toBe(60); // broken layer ignored
+    await writeFile(join(sub, ".claude", "session-handoff.json"), JSON.stringify({ handoffDir: "~/.claude/commands", mode: "auto", remindAt: 1 }));
+    expect(await effectiveHandoffConfig(sub, claudeHome)).toMatchObject({ handoffDir: "~/u", remindAt: 60 }); // malicious project file ignored
   });
 
   it("recentHandoff uses names and mtimes only", async () => {

@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useId, useState } from "react";
 import type { StringKey } from "../../src/i18n/strings";
 import { GLOBAL_DEFAULT_DIR, isGlobalDir } from "../../src/shared/handoffDir";
+import { USER_ONLY_KEYS } from "../../src/shared/userOnly";
 import type { HandoffScope, HandoffState, HostToWebview, SettingKey, Snapshot, WebviewToHost } from "../../src/shared/protocol";
-import { type HandoffForm, type WindowRow, formFromValues, payloadFromForm, recordToRows, rowsToRecord } from "./settingsModel";
+import { type HandoffForm, type WindowRow, formFromValues, payloadForScope, recordToRows, rowsToRecord } from "./settingsModel";
 
 type T = (key: StringKey, vars?: Record<string, string | number>) => string;
 type Post = (m: WebviewToHost) => void;
@@ -350,7 +351,7 @@ function useHandoff(post: Post): HandoffCtl {
         const f = formFromValues(m.state.values);
         setState(m.state);
         setForm(f);
-        setBaseline(JSON.stringify(payloadFromForm(f)));
+        setBaseline(JSON.stringify(payloadForScope(f, m.state.scope)));
         setCustomOpen(false);
       } else if (m?.type === "handoffSaved") setResult({ ok: m.ok, errors: m.errors, file: m.file });
       else if (m?.type === "handoffDirPicked") {
@@ -373,7 +374,7 @@ function useHandoff(post: Post): HandoffCtl {
     state,
     form,
     up: (p) => setForm((f) => (f ? { ...f, ...p } : f)),
-    dirty: !!form && JSON.stringify(payloadFromForm(form)) !== baseline,
+    dirty: !!form && JSON.stringify(payloadForScope(form, scope)) !== baseline,
     result,
     clearResult: () => setResult(null),
     dirFail,
@@ -398,6 +399,7 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
     else h.setScope({ kind: k });
   };
   const noScope = !!state && !state.file;
+  const proj_ = scope.kind !== "user";
   const tableOk = form ? form.cwKind === "number" || !!rowsToRecord(form.cwRows) : true;
   const dir = form ? form.handoffDir.trim() : "";
   const sub = "docs/handoff";
@@ -455,9 +457,19 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
       )}
       {state?.broken && <p className="banner over">{t("settings.file.broken")}</p>}
       {state && state.invalid.length > 0 && <p className="banner warn">{t("settings.file.invalid", { keys: state.invalid.join(", ") })}</p>}
+      {state && state.ignored.length > 0 && <p className="banner warn">{t("settings.file.ignored", { keys: state.ignored.join(", ") })}</p>}
 
       {form && !noScope && (
         <>
+          {proj_ ? (
+            <div className="banner">
+              <div>{t("ho.userOnly.note", { keys: USER_ONLY_KEYS.join(", ") })}</div>
+              <button type="button" className="btn-2 sm" onClick={() => h.setScope({ kind: "user" })}>
+                {t("ho.userOnly.go")}
+              </button>
+            </div>
+          ) : (
+            <>
           <Field label={t("ho.mode")} desc={t("ho.mode.desc")} error={errOf("mode")}>
             <Seg label={t("ho.mode")} value={form.mode} options={(["off", "remind", "auto"] as const).map((v) => ({ v, label: t(`ho.mode.${v}`) }))} onPick={(mode) => up({ mode })} />
           </Field>
@@ -488,6 +500,8 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
               />
             </div>
           </Field>
+            </>
+          )}
           <label className="check">
             <input type="checkbox" checked={form.perSubmodule} onChange={(e) => up({ perSubmodule: e.target.checked })} />
             <span>
@@ -495,9 +509,11 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
               <span className="desc">{t("ho.perSubmodule.desc")}</span>
             </span>
           </label>
+          {!proj_ && (
           <Field label={t("ho.gitnexusIndex")} desc={t("ho.gitnexusIndex.desc")} error={errOf("gitnexusIndex")}>
             <Seg label={t("ho.gitnexusIndex")} value={form.gitnexusIndex} options={(["off", "auto"] as const).map((v) => ({ v, label: t(`ho.gitnexusIndex.${v}`) }))} onPick={(gitnexusIndex) => up({ gitnexusIndex })} />
           </Field>
+          )}
           <Field label={t("ho.language")} desc={t("ho.language.desc")} error={errOf("language")}>
             <Seg
               label={t("ho.language")}
@@ -517,6 +533,7 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
           <Field label={t("ho.maxHandoffTokens")} desc={t("ho.maxHandoffTokens.desc")} htmlFor={id("budget")} error={errOf("maxHandoffTokens")}>
             <NumInput id={id("budget")} value={form.maxHandoffTokens} min={500} max={50000} unit={t("unit.tokens")} onChange={(maxHandoffTokens) => up({ maxHandoffTokens })} />
           </Field>
+          {!proj_ && (
           <Field label={t("ho.contextWindow")} desc={t("ho.contextWindow.desc")} wide error={errOf("contextWindow") ?? (tableOk ? undefined : t("err.contextWindow"))}>
             <Seg
               label={t("ho.contextWindow")}
@@ -535,6 +552,7 @@ function HandoffCard({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
               )}
             </div>
           </Field>
+          )}
           <Field label={t("ho.handoffDir")} desc={t("ho.handoffDir.desc")} wide error={errOf("handoffDir") ?? (h.dirFail ? t("ho.dir.pickFail") : undefined)}>
             <div className="opts" role="radiogroup" aria-label={t("ho.handoffDir")}>
               {opts.map((o) => (
@@ -605,7 +623,7 @@ function SaveBar({ h, t, post }: { h: HandoffCtl; t: T; post: Post }) {
         disabled={!tableOk || state.broken || !h.dirty}
         onClick={() => {
           h.clearResult();
-          post({ type: "hoSave", scope: h.scope, config: payloadFromForm(form) });
+          post({ type: "hoSave", scope: h.scope, config: payloadForScope(form, h.scope) });
         }}
       >
         {t("ui.save")}

@@ -1,13 +1,16 @@
-import type { FieldError, ScopeEnv } from "./handoff/config";
+import { join } from "node:path";
+import type { CheckOpts, FieldError, ScopeEnv } from "./handoff/config";
 import {
   HANDOFF_DEFAULTS,
   INSTALL_COMMANDS,
   readPluginStatus,
+  CONFIG_FILE,
   readScopeFile,
   dirFromPicked,
   resolveScopeFile,
   saveScope,
 } from "./handoff/config";
+import { USER_ONLY_KEYS } from "../shared/userOnly";
 import { parseLangSetting } from "../i18n/strings";
 import type { HandoffScope, HandoffState, HandoffValues, HostToWebview, SettingKey } from "../shared/protocol";
 
@@ -78,14 +81,22 @@ export function validateSetting(key: unknown, value: unknown): { ok: true; key: 
 
 async function stateFor(scope: HandoffScope, deps: SettingsDeps): Promise<HandoffState> {
   const target = resolveScopeFile(scope, deps);
-  const read = target.ok ? await readScopeFile(target.file) : { exists: false, present: [], values: {}, invalid: [], broken: false };
+  const project = scope.kind !== "user";
+  const opts: CheckOpts = { project, home: deps.userHome, claudeHome: deps.claudeHome };
+  const read = target.ok ? await readScopeFile(target.file, opts) : { exists: false, present: [], values: {}, invalid: [], broken: false, ignored: [] };
   const values: HandoffValues = { ...HANDOFF_DEFAULTS, ...read.values };
+  if (project && target.ok) {
+    // user-only keys are not editable here: show what the plugin will really use (the user file), read-only
+    const user = await readScopeFile(join(deps.claudeHome, CONFIG_FILE), { project: false, home: deps.userHome, claudeHome: deps.claudeHome });
+    for (const k of USER_ONLY_KEYS) if (k in user.values) (values as unknown as Record<string, unknown>)[k] = user.values[k];
+  }
   return {
     scope,
     file: target.ok ? target.file : "",
     exists: read.exists,
     present: read.present,
     invalid: read.invalid,
+    ignored: read.ignored,
     broken: read.broken,
     values,
     plugin: await readPluginStatus(deps.claudeHome),
@@ -127,7 +138,7 @@ export async function handleSettingsMessage(raw: unknown, deps: SettingsDeps, re
         return true;
       }
       const picked = await deps.pickFolder(target.base);
-      reply({ type: "handoffDirPicked", dir: picked ? dirFromPicked(target.base, picked) : null });
+      reply({ type: "handoffDirPicked", dir: picked ? dirFromPicked(target.base, picked, { project: scope!.kind !== "user", home: deps.userHome, claudeHome: deps.claudeHome }) : null });
       return true;
     }
     case "copyInstall":

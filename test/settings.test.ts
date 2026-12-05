@@ -27,7 +27,7 @@ async function env(): Promise<ScopeEnv & { root: string; sub: string; home: stri
   const sub = join(ws, "node", "apps", "x");
   await mkdir(home, { recursive: true });
   await mkdir(sub, { recursive: true });
-  return { root, sub, home, claudeHome: home, workspaceRoot: ws, repos: [sub] };
+  return { root, sub, home, claudeHome: home, userHome: join(root, "userhome"), workspaceRoot: ws, repos: [sub] };
 }
 
 const good = { ...HANDOFF_DEFAULTS, mode: "auto" as const };
@@ -88,10 +88,11 @@ describe("saveScope: three scopes, atomic, keeps unknown keys", () => {
   for (const [name, mk, file] of scopes) {
     it(`writes the ${name} file, creating .claude, no temp files left`, async () => {
       const e = await env();
-      const r = await saveScope(mk(e), good, e);
+      const r = await saveScope(mk(e), { ...good, archiveAfterDays: 90 }, e);
       expect(r).toEqual({ ok: true, file: file(e) });
       const j = JSON.parse(await readFile(file(e), "utf8"));
-      expect(j).toEqual({ mode: "auto" }); // only keys that differ from defaults are written
+      // only keys that differ from defaults are written; a project file never receives user-only keys (mode)
+      expect(j).toEqual(name === "user" ? { mode: "auto", archiveAfterDays: 90 } : { archiveAfterDays: 90 });
       expect((await readdir(join(file(e), ".."))).filter((f) => f.endsWith(".tmp"))).toEqual([]);
     });
   }
@@ -277,7 +278,7 @@ describe("message handler accepts only valid kinds and fields", () => {
     await h({ type: "hoSave", scope: { kind: "submodule", path: join(e.root, "nope") }, config: good });
     expect(out[0]).toMatchObject({ type: "handoffSaved", ok: false, errors: [{ code: "scope" }] });
     out.length = 0;
-    await h({ type: "hoSave", scope: { kind: "workspace" }, config: { ...good, remindAt: 95, autoAt: 90 } });
+    await h({ type: "hoSave", scope: { kind: "user" }, config: { ...good, remindAt: 95, autoAt: 90 } });
     expect(out[0]).toMatchObject({ ok: false });
     out.length = 0;
     await h({ type: "hoSave", scope: { kind: "workspace" }, config: good });
@@ -288,7 +289,11 @@ describe("message handler accepts only valid kinds and fields", () => {
     deps.pickFolder.mockResolvedValue(join(e.root, "outside"));
     out.length = 0;
     await h({ type: "hoPickDir", scope: { kind: "submodule", path: e.sub } });
-    // outside the repo: an absolute (global) folder is allowed
+    // project scope: outside the repo is refused (the plugin ignores an absolute handoffDir in a project file)
+    expect(out[0]).toEqual({ type: "handoffDirPicked", dir: null });
+    out.length = 0;
+    await h({ type: "hoPickDir", scope: { kind: "user" } });
+    // user scope: an absolute (global) folder is allowed
     expect(out[0]).toEqual({ type: "handoffDirPicked", dir: join(e.root, "outside").replace(/\\/g, "/") });
     deps.pickFolder.mockResolvedValue(process.platform === "win32" ? "C:\\Windows\\System32" : "/etc/x");
     out.length = 0;
