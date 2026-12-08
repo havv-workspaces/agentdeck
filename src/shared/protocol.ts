@@ -236,8 +236,9 @@ export interface Snapshot {
   langSetting: LangSetting;
   /** minutes of inactivity after which a live session shows the "idle" badge; 0 = idle warning disabled */
   idleMinutes: number;
-  /** effective agentdeck.idleWarning.* (for the Settings page) */
+  /** effective agentdeck.resourceWarning.* (for the Settings page and the meters) */
   resourceSettings: ResourceSettings;
+  /** effective agentdeck.idleWarning.* (for the Settings page) */
   idleSettings: { enabled: boolean; idleMinutes: number; threshold: number; recentMinutes: number; cooldownMinutes: number };
   /** effective agentdeck.contextWindows (default entry included) */
   windows: Record<string, number>;

@@ -208,3 +208,5 @@ button.link:hover:not(:disabled) { background: none; color: var(--vscode-textLin
 button.link { background: none; border: none; padding: 0; color: var(--vscode-textLink-foreground, #3794ff); cursor: pointer; font: inherit; }
 button.link:hover { text-decoration: underline; }
 button.link:focus-visible { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: 2px; }
+.scan-bar { display: block; }
+.scan-bar .fill { display: block; }
