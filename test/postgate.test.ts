@@ -16,7 +16,7 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot =>
     sessions: [],
     agents: [],
     totals: { tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUSD: 0, runningSessions: 0 },
-    hardware: { ramTotal: 8, ramFree: 4, cpuPercent: 10, gpu: "n/a" },
+    hardware: { ramTotal: 8, ramFree: 4, ramUsedPercent: 50, disks: [], disksComplete: true, topProcesses: null, alerts: [], cpuPercent: 10, gpu: "n/a" },
     capacity: { kind: "hidden" },
     thresholds: { compact: 70, warn: 85 },
     skippedLines: 0,
@@ -26,7 +26,7 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot =>
 describe("snapshotKey", () => {
   it("ignores generatedAt and hardware", () => {
     const a = snap();
-    const b = snap({ generatedAt: 99999, hardware: { ramTotal: 8, ramFree: 1, cpuPercent: 80, gpu: "n/a" } });
+    const b = snap({ generatedAt: 99999, hardware: { ramTotal: 8, ramFree: 1, ramUsedPercent: 88, disks: [], disksComplete: true, topProcesses: null, alerts: [], cpuPercent: 80, gpu: "n/a" } });
     expect(snapshotKey(b)).toBe(snapshotKey(a));
   });
   it("detects real data changes", () => {

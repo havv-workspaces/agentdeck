@@ -74,6 +74,19 @@ export function validateSetting(key: unknown, value: unknown): { ok: true; key: 
     case "idleWarning.recentMinutes":
     case "idleWarning.cooldownMinutes":
       return intIn(value, 1, 10080) ? { ok: true, key, value } : { ok: false };
+    case "resourceWarning.enabled":
+      return typeof value === "boolean" ? { ok: true, key, value } : { ok: false };
+    case "resourceWarning.ramPercent":
+    case "resourceWarning.diskPercent":
+    case "resourceWarning.criticalPercent":
+      return intIn(value, 1, 100) ? { ok: true, key, value } : { ok: false };
+    case "resourceWarning.cooldownMinutes":
+      return intIn(value, 1, 10080) ? { ok: true, key, value } : { ok: false };
+    case "resourceWarning.excludeDrives": {
+      if (!Array.isArray(value) || value.length > 26) return { ok: false };
+      if (!value.every((d) => typeof d === "string" && /^[A-Za-z]:$/.test(d))) return { ok: false };
+      return { ok: true, key, value: [...new Set((value as string[]).map((d) => d.toUpperCase()))] };
+    }
     default:
       return { ok: false };
   }

@@ -4,6 +4,7 @@ import type {
   CapacityState,
   HardwareInfo,
   RepoRow,
+  ResourceSettings,
   SessionRow,
   Snapshot,
   Tokens,
@@ -37,6 +38,7 @@ export interface SnapshotInput {
   lang?: Lang;
   langSetting?: LangSetting;
   idle?: Snapshot["idleSettings"];
+  resource?: ResourceSettings;
   update?: UpdateStatus;
   now: number;
 }
@@ -184,6 +186,7 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
     lang: inp.lang ?? "en",
     langSetting: inp.langSetting ?? "auto",
     idleMinutes: inp.idle?.enabled ? inp.idle.idleMinutes : 0,
+    resourceSettings: inp.resource ?? { enabled: true, ramPercent: 75, diskPercent: 75, criticalPercent: 90, cooldownMinutes: 30, excludeDrives: [] },
     idleSettings: inp.idle ?? { enabled: false, idleMinutes: 15, threshold: 0, recentMinutes: 60, cooldownMinutes: 60 },
     windows: inp.context.windows,
     update: inp.update ?? { mode: "off", state: "off" },

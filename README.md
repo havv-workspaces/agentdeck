@@ -11,6 +11,7 @@ A VS Code extension that shows how you use [Claude Code](https://claude.com/clau
 - **Usage per repo:** tokens and cost grouped by repo/submodule (the `cwd` of each transcript line is matched to submodule paths from `.gitmodules`; the longest prefix wins).
 - **Sessions:** each running session is a card with title, model, status (busy/waiting), a context bar with 70% / 85% marks and a short recommendation (OK, consider `/compact`, strong warning). Closed sessions can be shown on demand.
 - **Idle-session warning:** a local VS Code notification when a live session is at a high context level, has been idle for a while and has no recent handoff. No network, no usage cost, and it never runs `claude`.
+- **Resource warnings:** a local VS Code notification when RAM or a fixed drive passes a threshold (default 75%), with the heaviest processes by name for RAM, a live RAM / drive / process view in the Machine panel, and a **Scan drive** button that lists the largest folders. One notification across all your VS Code windows. See [Resource monitor](#resource-monitor).
 - **Subagents and hardware:** subagent progress, machine RAM/CPU, and an optional capacity block read from a `capacity.json` written by [llm-bench](https://github.com/havv-workspaces/llm-bench).
 - **Settings page** (gear button in the header): language, update mode, context windows and thresholds, idle-warning options, and an editor for the session-handoff plugin's own config file (see [Session-handoff integration](#session-handoff-integration)).
 - **Bilingual UI:** Vietnamese and English (`agentdeck.language`: `auto` / `vi` / `en`, switchable from the header).
@@ -35,6 +36,8 @@ Or in VS Code: Extensions, `...` menu, "Install from VSIX...". Restart VS Code, 
 | macOS / Linux | `corepack pnpm install --ignore-workspace && corepack pnpm package && code --install-extension ./agentdeck-*.vsix` |
 
 If several `.vsix` files are present, install the one you just built by name.
+
+Building the `.vsix` also builds the drive scanner (`scan/`), which needs [Rust](https://rustup.rs) (stable). Without Rust, run `corepack pnpm build` and then `corepack pnpm exec vsce package --no-dependencies --allow-missing-repository`: the extension works the same, only the **Scan drive** button is unavailable.
 
 ## Commands
 
@@ -70,8 +73,21 @@ Search for `agentdeck` in VS Code Settings. Settings marked **machine** are read
 | `agentdeck.idleWarning.threshold` | `0` | any | context percent (1-100); `0` follows the session-handoff plugin's `remindAt` (plugin default 70) |
 | `agentdeck.idleWarning.recentMinutes` | `60` | any | a handoff newer than this counts as recent |
 | `agentdeck.idleWarning.cooldownMinutes` | `60` | any | minimum time between warnings for one session |
+| `agentdeck.resourceWarning.enabled` | `true` | machine | enable the RAM and drive warnings |
+| `agentdeck.resourceWarning.ramPercent` | `75` | machine | RAM used percent (1-100) from which to warn |
+| `agentdeck.resourceWarning.diskPercent` | `75` | machine | percent used of a fixed drive (1-100) from which to warn |
+| `agentdeck.resourceWarning.criticalPercent` | `90` | machine | from here the notification is an error; never lower than the two thresholds above |
+| `agentdeck.resourceWarning.cooldownMinutes` | `30` | machine | minutes before the same warning shows again (it also returns after 5 more points) |
+| `agentdeck.resourceWarning.excludeDrives` | `[]` | machine | drives not monitored, for example `["E:"]` |
 
 The default 1,000,000-token context window is an assumption and is labelled as such in the UI. Idle warnings: at most one notification at a time; per session it repeats only after the cooldown and about 5 more percentage points of context; "Dismiss this session" lasts until the session ends.
+
+## Resource monitor
+
+- **What is watched:** RAM (every 10 s), every fixed drive (every 30 s) and, only while a view is open, the five heaviest processes by name (every 15 s). RAM at or above `ramPercent`, or a drive at or above `diskPercent`, raises a VS Code notification; from `criticalPercent` it is shown as an error. The thresholds, the cooldown and the excluded drives are on the Settings page ("Resource warnings").
+- **Not nagging:** a resource warns once when it crosses its threshold and again only after 5 more points or the cooldown; it is forgotten only after it falls 5 points below the threshold (so 74/76% oscillation warns once). The **Ignore** button silences it until it drops. The "already warned" state lives in a file in the extension's global storage, so several VS Code windows show one notification, not one each.
+- **Scan drive:** the button next to a drive runs `agentdeck-scan`, a small Rust program bundled in the `.vsix` (Windows x64 only). It lists the largest folders; click a folder to scan it, click a breadcrumb to go back up, **Show in file manager** reveals one. It runs only when you press the button, at lowered CPU and I/O priority, and reads file metadata only: it never opens, changes or deletes a file. Symlinks, junctions and mount points are not entered, and files that exist only in the cloud are not counted. Sizes are file lengths and hardlinks are counted once per name, so a scan of `C:\` can add up to more than the space used on the drive; both numbers are shown. Results stay in memory.
+- **Heaviest processes:** names and memory only, never command lines. Memory shared between processes with the same name may be counted twice, so the list is an estimate. RAM warnings use the system's own figure, not this list.
 
 ## Privacy
 
@@ -79,6 +95,7 @@ The default 1,000,000-token context window is an assumption and is labelled as s
 - It reads numeric and status fields only: `message.usage`, `cost-state` records, `cwd`, timestamps and statuses from `~/.claude/projects/*/*.jsonl`, `sessions/*.json` and `subagents/*.meta.json`. It does not read conversation content, and it never reads `ide/*.lock` (they contain an auth token).
 - Session names and titles (a name you set, or the latest `ai-title`) are shown locally in the webview and in the idle-warning notification. They are never logged or sent anywhere.
 - The handoff check reads only file names and modification times in the handoff folder, never their content.
+- The resource monitor reads RAM, drive space and process names with their memory; it never reads process command lines. The drive scan reads file metadata (names and sizes) only, and its results are kept in memory, never written to disk or logged.
 
 ## Self-update (off by default)
 
@@ -97,7 +114,7 @@ Releases: `.github/workflows/version-bump.yml` bumps the patch version on `dev` 
 
 ## Security notes
 
-- Untrusted workspaces are supported in a limited mode: `agentdeck.update.*`, `claudeDir`, `capacityPath` and `repos` are restricted there (see [Configuration](#configuration)).
+- Untrusted workspaces are supported in a limited mode: `agentdeck.update.*`, `claudeDir`, `capacityPath`, `repos` and `resourceWarning.*` are restricted there (see [Configuration](#configuration)).
 - Virtual workspaces are supported in a limited mode.
 - The GitHub token lives only in SecretStorage or the process environment; it is not written to settings or logs.
 - Self-update verifies a SHA-256 checksum before installing and is off unless you enable it.
@@ -118,6 +135,8 @@ The Settings page can edit the config file of the `session-handoff` Claude Code 
 - The effective plugin config order for the idle warning (user, then repo root `.claude`, then submodule `.claude`) mirrors the plugin's rules but was not compared against a real Claude Code run.
 - Self-update has not been confirmed end to end against a real Release (`installFromVSIX`, asset download through GitHub redirects, the asset `digest` field).
 - The Settings page, the folder picker and Global settings writes were tested with mocks and Chromium, not everywhere in a real VS Code.
+- Resource monitor: the notifications, the one-notification-for-all-windows rule and the Settings card were covered by unit tests, mocks and a Chromium stub of the webview, not by a real VS Code window. The cost of the monitor with no view open has not been measured. The drive list uses PowerShell `Get-CimInstance` and the process list uses `tasklist`; non-English number formats were tested with fixtures only.
+- Drive scan: one real run on a Windows system drive (about 1.07 million files in 44 s at lowered priority). It ships for Windows x64 only; the crate tests also run on Linux in CI but no Linux or macOS binary is built. The new CI and release jobs for it have not run on GitHub yet.
 - Tested on Windows only; macOS and Linux should work (home paths are per OS) but are unverified. GPU is not measured (shown as n/a).
 
 ## Development
@@ -126,8 +145,11 @@ The Settings page can edit the config file of the `session-handoff` Claude Code 
 corepack pnpm install --ignore-workspace
 corepack pnpm typecheck
 corepack pnpm test           # vitest run
-corepack pnpm package        # build + agentdeck-<version>.vsix
+cargo test --manifest-path scan/Cargo.toml   # the drive scanner (Rust)
+corepack pnpm package        # build + scanner + agentdeck-<version>.vsix
 ```
+
+`scan/` is the Rust crate `agentdeck-scan`; the tests that run the real binary are skipped when it is not built, unless `AGENTDECK_REQUIRE_SCAN=1`.
 
 Layout: `src/extension/` (extension host: reads `~/.claude`, watches files, hardware, updater, idle warning), `src/i18n/` (all strings, vi + en), `webview/` (React + Vite UI), `test/` (fake fixtures only). Design notes: [docs/design.md](docs/design.md).
 

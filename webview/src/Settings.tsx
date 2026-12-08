@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useState } from "react";
 import type { StringKey } from "../../src/i18n/strings";
 import { GLOBAL_DEFAULT_DIR, isGlobalDir } from "../../src/shared/handoffDir";
+import { RESOURCE_DEFAULTS } from "../../src/shared/resourceDefaults";
 import { USER_ONLY_KEYS } from "../../src/shared/userOnly";
 import type { HandoffScope, HandoffState, HostToWebview, SettingKey, Snapshot, WebviewToHost } from "../../src/shared/protocol";
 import { type HandoffForm, type WindowRow, formFromValues, payloadForScope, recordToRows, rowsToRecord } from "./settingsModel";
@@ -157,6 +158,7 @@ export function SettingsPage({ snap, t, post, onBack }: Props) {
       <General snap={snap} t={t} post={post} />
       <ContextCard snap={snap} t={t} post={post} />
       <IdleCard snap={snap} t={t} post={post} />
+      <ResourceCard snap={snap} t={t} post={post} />
       <HandoffCard h={h} t={t} post={post} />
       <PluginCard h={h} t={t} post={post} />
       <SaveBar h={h} t={t} post={post} />
@@ -284,6 +286,60 @@ function IdleCard({ snap, t, post }: Omit<Props, "onBack">) {
         {num("idleWarning.threshold", "settings.idle.threshold", "settings.idle.threshold.desc", s.threshold, 0, 100, "%")}
         {num("idleWarning.recentMinutes", "settings.idle.recentMinutes", "settings.idle.recentMinutes.desc", s.recentMinutes, 1, 10080, t("unit.min"))}
         {num("idleWarning.cooldownMinutes", "settings.idle.cooldownMinutes", "settings.idle.cooldownMinutes.desc", s.cooldownMinutes, 1, 10080, t("unit.min"))}
+      </div>
+    </Card>
+  );
+}
+
+/** Thresholds of the RAM and drive warnings (agentdeck.resourceWarning.*, machine scope, written at user level). */
+function ResourceCard({ snap, t, post }: Omit<Props, "onBack">) {
+  const s = snap.resourceSettings;
+  const set = (key: SettingKey, value: unknown) => post({ type: "setSetting", key, value });
+  const num = (key: SettingKey, label: StringKey, desc: StringKey, value: number, min: number, max: number, unit: string) => (
+    <IdleNum key={key} label={t(label)} desc={t(desc)} value={value} min={min} max={max} unit={unit} onCommit={(v) => set(key, v)} />
+  );
+  const drives = [...new Set([...snap.hardware.disks.map((d) => d.label.toUpperCase()), ...s.excludeDrives])].sort();
+  const toggle = (d: string, on: boolean) => set("resourceWarning.excludeDrives", on ? [...new Set([...s.excludeDrives, d])] : s.excludeDrives.filter((x) => x !== d));
+  const reset = () => {
+    const D = RESOURCE_DEFAULTS;
+    set("resourceWarning.enabled", D.enabled);
+    set("resourceWarning.ramPercent", D.ramPercent);
+    set("resourceWarning.diskPercent", D.diskPercent);
+    set("resourceWarning.criticalPercent", D.criticalPercent);
+    set("resourceWarning.cooldownMinutes", D.cooldownMinutes);
+    set("resourceWarning.excludeDrives", D.excludeDrives);
+  };
+  return (
+    <Card title={t("settings.resource")}>
+      <p className="desc note">{t("settings.resource.note")}</p>
+      <label className="check">
+        <input type="checkbox" checked={s.enabled} onChange={(e) => set("resourceWarning.enabled", e.target.checked)} />
+        <span>
+          <span className="field-label">{t("settings.resource.enabled")}</span>
+        </span>
+      </label>
+      <div className={s.enabled ? "" : "dim"}>
+        {num("resourceWarning.ramPercent", "settings.resource.ramPercent", "settings.resource.ramPercent.desc", s.ramPercent, 1, 100, "%")}
+        {num("resourceWarning.diskPercent", "settings.resource.diskPercent", "settings.resource.diskPercent.desc", s.diskPercent, 1, 100, "%")}
+        {num("resourceWarning.criticalPercent", "settings.resource.criticalPercent", "settings.resource.criticalPercent.desc", s.criticalPercent, 1, 100, "%")}
+        {num("resourceWarning.cooldownMinutes", "settings.resource.cooldownMinutes", "settings.resource.cooldownMinutes.desc", s.cooldownMinutes, 1, 10080, t("unit.min"))}
+        <Field label={t("settings.resource.excludeDrives")}>
+          {drives.length === 0 ? (
+            <span className="muted small">-</span>
+          ) : (
+            drives.map((d) => (
+              <label key={d} className="check">
+                <input type="checkbox" checked={s.excludeDrives.includes(d)} onChange={(e) => toggle(d, e.target.checked)} />
+                <span>{d}</span>
+              </label>
+            ))
+          )}
+        </Field>
+      </div>
+      <div className="btn-row">
+        <button type="button" className="btn-2 sm" onClick={reset}>
+          {t("settings.resource.reset")}
+        </button>
       </div>
     </Card>
   );

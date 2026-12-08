@@ -1,10 +1,17 @@
-import { homedir } from "node:os";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { statfs } from "node:fs/promises";
+import { freemem, homedir, setPriority as osSetPriority, totalmem } from "node:os";
 import { join } from "node:path";
 import * as vscode from "vscode";
 import { type Lang, parseLangSetting, resolveLang, sessionLabel, t } from "../i18n/strings";
 import { type Candidate, HANDOFF_COMMAND, IdleMonitor, normalizeIdleSettings } from "./idleWarning";
 import { effectiveHandoffConfig, recentHandoff, resolveHandoffDir } from "./handoff/resolver";
-import type { CapacityState, HostToWebview, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
+import type { CapacityState, DiskInfo, HostToWebview, ProcessGroup, ResourceAlert, ResourceSettings, ScanState, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
+import { type Alert, ResourceMonitor, type Sample, normalizeResourceSettings } from "./resourceWarning";
+import { DriveLister, TopProcessesCache, diskSamples, listProcesses, nodeExec, ramSample, readDisk } from "./resources";
+import { ScanRunner, isRevealAllowed, nodeSpawn, parseScanMessage, resolveScanBinary } from "./scanRunner";
+import { FileSharedState } from "./sharedState";
 import { readMachineSetting } from "./machineConfig";
 import { normalizeMode } from "./updater/core";
 import { claudeHomeDir } from "./handoff/config";
@@ -28,6 +35,9 @@ const SAMPLE_MS = 2000;
 const HEARTBEAT_MS = 5000;
 const IDLE_TICK_MS = 60_000;
 const CAPACITY_REFRESH_MS = 5000;
+const RESOURCE_TICK_MS = 10_000;
+const DISK_REFRESH_MS = 30_000;
+const SCAN_TYPES = new Set(["scanStart", "scanCancel", "revealPath"]);
 
 export class Controller implements vscode.Disposable {
   private scanner!: Scanner;
@@ -44,6 +54,20 @@ export class Controller implements vscode.Disposable {
   private idleTimer: NodeJS.Timeout | undefined;
   private readonly idle: IdleMonitor;
   private readonly subs: vscode.Disposable[] = [];
+  // resource monitor (RAM, fixed drives, heaviest processes) and the drive scan
+  private resourceTimer: NodeJS.Timeout | undefined;
+  private readonly shared: FileSharedState;
+  private readonly drives: DriveLister;
+  private readonly resource: ResourceMonitor;
+  private readonly scanRunner: ScanRunner;
+  private scanState: ScanState = { status: "idle" };
+  private disks: DiskInfo[] = [];
+  private disksAt = 0;
+  private disksComplete = true;
+  private driveNames: string[] = [];
+  private readonly topCache = new TopProcessesCache(() => listProcesses(nodeExec, process.platform), () => Date.now());
+  private alerts: ResourceAlert[] = [];
+  private lastResource: ResourceSettings;
 
   constructor(private readonly ctx: vscode.ExtensionContext) {
     this.idle = new IdleMonitor({
@@ -68,9 +92,35 @@ export class Controller implements vscode.Disposable {
         else if (choice === "copy") void vscode.env.clipboard.writeText(HANDOFF_COMMAND);
       },
     });
+    // State shared by every VS Code window of this user lives in a file (see sharedState.ts), not in Memento.
+    this.shared = new FileSharedState(join(ctx.globalStorageUri.fsPath, "resource"), () => Date.now());
+    this.lastResource = this.resourceSettings();
+    this.drives = new DriveLister(nodeExec, () => this.fallbackDrives(), () => Date.now());
+    this.resource = new ResourceMonitor({
+      now: () => Date.now(),
+      settings: () => this.resourceSettings(),
+      samples: () => this.resourceSamples(),
+      top: () => this.topCache.refresh(),
+      state: this.shared,
+      show: (req) => this.showResourceAlert(req),
+      onChoice: (choice, alert) => this.onResourceChoice(choice, alert),
+    });
+    this.scanRunner = new ScanRunner({
+      binPath: resolveScanBinary(ctx.extensionPath, process.platform, process.arch, existsSync),
+      platform: process.platform,
+      spawn: nodeSpawn,
+      setPriority: (pid, p) => osSetPriority(pid, p),
+      state: this.shared,
+      windowId: randomUUID(),
+      now: () => Date.now(),
+      drives: () => this.driveNames,
+      onState: (s) => this.onScanState(s),
+      usedBytes: (root) => this.usedOnDrive(root),
+    });
     this.subs.push(
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration("agentdeck")) void this.configure().then(() => this.post());
+        if (e.affectsConfiguration("agentdeck.resourceWarning")) void this.onResourceConfigChanged();
       }),
     );
   }
@@ -81,6 +131,108 @@ export class Controller implements vscode.Disposable {
       if (this.anyVisible()) void this.post();
     }, SAMPLE_MS);
     this.idleTimer = setInterval(() => void this.idleTick(), IDLE_TICK_MS);
+    this.resourceTimer = setInterval(() => void this.resourceTick(), RESOURCE_TICK_MS);
+    void this.resourceTick();
+  }
+
+  private resourceSettings(): ResourceSettings {
+    const cfg = vscode.workspace.getConfiguration("agentdeck.resourceWarning");
+    const g = (n: string) => readMachineSetting<unknown>(cfg, n);
+    return normalizeResourceSettings({
+      enabled: g("enabled"),
+      ramPercent: g("ramPercent"),
+      diskPercent: g("diskPercent"),
+      criticalPercent: g("criticalPercent"),
+      cooldownMinutes: g("cooldownMinutes"),
+      excludeDrives: g("excludeDrives"),
+    });
+  }
+
+  /** Used when PowerShell cannot list the drives: the system drive and the drives of the open folders. */
+  private fallbackDrives(): string[] {
+    const set = new Set<string>();
+    const sys = process.env.SystemDrive;
+    if (sys && /^[A-Za-z]:$/.test(sys)) set.add(sys.toUpperCase());
+    for (const f of vscode.workspace.workspaceFolders ?? []) {
+      const m = /^[A-Za-z]:/.exec(f.uri.fsPath);
+      if (m) set.add(m[0].toUpperCase());
+    }
+    return [...set];
+  }
+
+  /** RAM now, plus every fixed drive (re-read at most every DISK_REFRESH_MS). */
+  private async resourceSamples(): Promise<Sample[]> {
+    const now = Date.now();
+    if (now - this.disksAt >= DISK_REFRESH_MS) {
+      this.disksAt = now;
+      const { drives, complete } = await this.drives.list();
+      this.driveNames = drives;
+      this.disksComplete = complete;
+      const infos = await Promise.all(drives.map((d) => readDisk(d, (p) => statfs(p))));
+      this.disks = infos.filter((d): d is DiskInfo => d !== null);
+    }
+    return [ramSample(totalmem(), freemem()), ...diskSamples(this.disks)];
+  }
+
+  private async resourceTick(): Promise<void> {
+    this.alerts = await this.resource.tick();
+  }
+
+  private async showResourceAlert(req: { alert: Alert; top: ProcessGroup[] | null }): Promise<"open" | "scan" | "ignore" | undefined> {
+    const { alert, top } = req;
+    const lang = this.lang();
+    const open = t(lang, "resource.btn.open");
+    const ignore = t(lang, "resource.btn.ignore");
+    const scan = alert.kind === "disk" ? t(lang, "resource.btn.scan") : undefined;
+    const percent = Math.round(alert.percent);
+    const heavy = top?.length ? top.map((p) => `${p.name} ${Math.round(p.rssBytes / 1048576)} MB`).join(", ") : "";
+    const msg =
+      alert.kind === "ram"
+        ? t(lang, "resource.notify.ram", { percent }) + (heavy ? " " + t(lang, "resource.notify.ram.top", { top: heavy }) : "")
+        : t(lang, "resource.notify.disk", { label: alert.label, percent });
+    const show = alert.level === "critical" ? vscode.window.showErrorMessage : vscode.window.showWarningMessage;
+    const pick = await show(msg, open, ...(scan ? [scan] : []), ignore);
+    return pick === open ? "open" : pick === scan ? "scan" : pick === ignore ? "ignore" : undefined;
+  }
+
+  private onResourceChoice(choice: "open" | "scan", alert: Alert): void {
+    void vscode.commands.executeCommand("agentdeck.openPanel");
+    if (choice === "scan") void this.startScan(alert.label.endsWith(":") ? `${alert.label}\\` : alert.label);
+  }
+
+  private async startScan(root: string): Promise<void> {
+    if (this.driveNames.length === 0) await this.resourceSamples();
+    await this.scanRunner.start(root);
+  }
+
+  private onScanState(s: ScanState): void {
+    this.scanState = s;
+    const msg: HostToWebview = { type: "scanState", state: s };
+    for (const target of this.targets) void target.webview.postMessage(msg);
+  }
+
+  private usedOnDrive(root: string): number | null {
+    const up = root.toUpperCase();
+    const d = this.disks.find((x) => up.startsWith(x.mount.toUpperCase()));
+    return d ? d.totalBytes - d.freeBytes : null;
+  }
+
+  /** A changed threshold or excluded-drive list clears the "already warned / ignored" state of what it affects. */
+  private async onResourceConfigChanged(): Promise<void> {
+    const next = this.resourceSettings();
+    const prev = this.lastResource;
+    this.lastResource = next;
+    const ram = prev.ramPercent !== next.ramPercent || prev.criticalPercent !== next.criticalPercent;
+    const disk = prev.diskPercent !== next.diskPercent || prev.criticalPercent !== next.criticalPercent || prev.excludeDrives.join() !== next.excludeDrives.join();
+    if (ram || disk) {
+      await this.shared.update((f) => {
+        const warn = { ...f.warn };
+        for (const id of Object.keys(warn)) if ((id === "ram" && ram) || (id.startsWith("disk:") && disk)) delete warn[id];
+        return { next: { ...f, warn }, result: undefined };
+      });
+    }
+    await this.resourceTick();
+    await this.post();
   }
 
   private idleSettings() {
@@ -162,7 +314,10 @@ export class Controller implements vscode.Disposable {
     const t: Target = { webview, visible };
     this.targets.add(t);
     const sub = webview.onDidReceiveMessage((m: WebviewToHost) => {
-      if (m?.type === "ready") void this.post(true);
+      if (m?.type === "ready") {
+        void this.post(true);
+        void webview.postMessage({ type: "scanState", state: this.scanState } satisfies HostToWebview);
+      }
       else if (m?.type === "visible") void this.refresh();
       else if (m && typeof m === "object" && SETTINGS_TYPES.has(m.type))
         void handleSettingsMessage(m, this.settingsDeps(), (msg) => void webview.postMessage(msg));
@@ -170,11 +325,19 @@ export class Controller implements vscode.Disposable {
       else if (m?.type === "setLanguage" && (m.value === "vi" || m.value === "en")) void this.setLanguage(m.value);
       else if (m?.type === "updateAction" && (m.action === "enable" || m.action === "disable"))
         void vscode.commands.executeCommand(m.action === "enable" ? "agentdeck.enableAutoUpdate" : "agentdeck.disableAutoUpdate");
+      else if (m && typeof m === "object" && SCAN_TYPES.has((m as { type: string }).type)) this.onScanMessage(parseScanMessage(m));
     });
     return new vscode.Disposable(() => {
       this.targets.delete(t);
       sub.dispose();
     });
+  }
+
+  private onScanMessage(sm: ReturnType<typeof parseScanMessage>): void {
+    if (!sm) return;
+    if (sm.type === "scanStart") void this.startScan(sm.root);
+    else if (sm.type === "scanCancel") this.scanRunner.cancel();
+    else if (isRevealAllowed(sm.path, this.scanRunner.lastResult())) void vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(sm.path));
   }
 
   private settingsDeps(): SettingsDeps {
@@ -219,6 +382,16 @@ export class Controller implements vscode.Disposable {
   private async build(): Promise<Snapshot> {
     const cfg = this.cfg();
     const capacity = await this.capacityState();
+    // The process list is only fetched while a view is open, and never waited for: the snapshot uses the last known
+    // list and the next heartbeat carries the fresh one (a slow tasklist must not delay the whole dashboard).
+    if (this.anyVisible()) void this.topCache.refresh();
+    const hardware = {
+      ...this.sampler.sample(),
+      disks: this.disks,
+      disksComplete: this.disksComplete,
+      topProcesses: this.anyVisible() ? this.topCache.get() : null,
+      alerts: this.alerts,
+    };
     return buildSnapshot({
       store: this.scanner.store,
       sessionFiles: this.scanner.sessionFiles,
@@ -229,7 +402,8 @@ export class Controller implements vscode.Disposable {
         windows: cfg.get("contextWindows"),
       }),
       pricing: normalizePricing(cfg.get("pricing")),
-      hardware: this.sampler.sample(),
+      hardware,
+      resource: this.resourceSettings(),
       capacity: (running) => withAgentWarning(capacity, running, this.lang()),
       lang: this.lang(),
       langSetting: parseLangSetting(cfg.get("language")) ?? "auto",
@@ -254,6 +428,8 @@ export class Controller implements vscode.Disposable {
   dispose(): void {
     if (this.timer) clearInterval(this.timer);
     if (this.idleTimer) clearInterval(this.idleTimer);
+    if (this.resourceTimer) clearInterval(this.resourceTimer);
+    this.scanRunner.dispose();
     this.watch?.dispose();
     for (const s of this.subs) s.dispose();
   }

@@ -59,9 +59,51 @@ export interface AgentRow {
   lastActivity: number;
 }
 
+export interface ProcessGroup {
+  name: string;
+  count: number;
+  rssBytes: number;
+}
+
+export interface DiskInfo {
+  mount: string;
+  label: string;
+  totalBytes: number;
+  freeBytes: number;
+  usedPercent: number;
+}
+
+export interface ResourceSettings {
+  enabled: boolean;
+  ramPercent: number;
+  diskPercent: number;
+  criticalPercent: number;
+  cooldownMinutes: number;
+  /** drives not monitored, as "C:" */
+  excludeDrives: string[];
+}
+
+export interface ResourceAlert {
+  id: string;
+  kind: "ram" | "disk";
+  label: string;
+  level: "warn" | "critical";
+  percent: number;
+}
+
 export interface HardwareInfo {
   ramTotal: number;
   ramFree: number;
+  /** 0..100 */
+  ramUsedPercent: number;
+  /** fixed drives (empty until the first disk sample) */
+  disks: DiskInfo[];
+  /** false when the drive list could not be read in full (fallback used) */
+  disksComplete: boolean;
+  /** heaviest processes by name; null when not sampled (no view open) or the command failed */
+  topProcesses: ProcessGroup[] | null;
+  /** resources currently over their threshold */
+  alerts: ResourceAlert[];
   /** 0..100, null until two samples exist */
   cpuPercent: number | null;
   gpu: "n/a";
@@ -179,7 +221,13 @@ export type SettingKey =
   | "idleWarning.idleMinutes"
   | "idleWarning.threshold"
   | "idleWarning.recentMinutes"
-  | "idleWarning.cooldownMinutes";
+  | "idleWarning.cooldownMinutes"
+  | "resourceWarning.enabled"
+  | "resourceWarning.ramPercent"
+  | "resourceWarning.diskPercent"
+  | "resourceWarning.criticalPercent"
+  | "resourceWarning.cooldownMinutes"
+  | "resourceWarning.excludeDrives";
 
 export interface Snapshot {
   /** resolved UI language (setting agentdeck.language + VS Code language) */
@@ -188,6 +236,8 @@ export interface Snapshot {
   langSetting: LangSetting;
   /** minutes of inactivity after which a live session shows the "idle" badge; 0 = idle warning disabled */
   idleMinutes: number;
+  /** effective agentdeck.resourceWarning.* (for the Settings page and the meters) */
+  resourceSettings: ResourceSettings;
   /** effective agentdeck.idleWarning.* (for the Settings page) */
   idleSettings: { enabled: boolean; idleMinutes: number; threshold: number; recentMinutes: number; cooldownMinutes: number };
   /** effective agentdeck.contextWindows (default entry included) */
@@ -204,8 +254,31 @@ export interface Snapshot {
   skippedLines: number;
 }
 
+/** Output of agentdeck-scan (schema 1). */
+export interface ScanResult {
+  schema: 1;
+  root: string;
+  totalBytes: number;
+  files: number;
+  dirs: number;
+  skipped: { denied: number; reparse: number; cloud: number; errors: number };
+  elapsedMs: number;
+  truncated: boolean;
+  trimmed: boolean;
+  children: { path: string; bytes: number; files: number }[];
+  largest: { path: string; bytes: number }[];
+}
+
+export type ScanState =
+  | { status: "idle" }
+  | { status: "running"; root: string; startedAt: number }
+  | { status: "done"; result: ScanResult; usedBytes: number | null }
+  | { status: "error"; message: string }
+  | { status: "unavailable"; reason: "platform" | "missing" | "busy" };
+
 export type HostToWebview =
   | { type: "snapshot"; snapshot: Snapshot }
+  | { type: "scanState"; state: ScanState }
   | { type: "handoffState"; state: HandoffState }
   | { type: "handoffSaved"; ok: boolean; errors: { field: string; code: string }[]; file: string }
   | { type: "handoffDirPicked"; dir: string | null };
@@ -221,4 +294,7 @@ export type WebviewToHost =
   | { type: "hoPickDir"; scope: HandoffScope }
   | { type: "copyInstall" }
   | { type: "checkUpdate" }
-  | { type: "setToken" };
+  | { type: "setToken" }
+  | { type: "scanStart"; root: string }
+  | { type: "scanCancel" }
+  | { type: "revealPath"; path: string };

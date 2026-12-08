@@ -11,6 +11,7 @@ Extension VS Code theo dõi việc dùng [Claude Code](https://claude.com/claude
 - **Chi phí theo repo:** token và chi phí gom theo repo/submodule (`cwd` của mỗi dòng transcript được khớp với đường dẫn submodule trong `.gitmodules`; tiền tố dài nhất thắng).
 - **Phiên:** mỗi phiên đang chạy là một thẻ gồm tiêu đề, model, trạng thái (bận/đang chờ), thanh ngữ cảnh có vạch 70% / 85% và một khuyến nghị ngắn (Ổn, nên `/compact`, cảnh báo mạnh). Có thể hiện thêm phiên đã đóng.
 - **Cảnh báo phiên rảnh:** thông báo VS Code cục bộ khi một phiên đang sống ở mức ngữ cảnh cao, đã rảnh một lúc và chưa có handoff gần đây. Không gọi mạng, không tốn lượt dùng, không chạy `claude`.
+- **Cảnh báo tài nguyên:** thông báo VS Code cục bộ khi RAM hoặc một ổ cố định vượt ngưỡng (mặc định 75%), kèm các tiến trình ngốn RAM nhất theo tên; khung Máy hiện RAM / ổ đĩa / tiến trình theo thời gian thực, và nút **Quét ổ** liệt kê các thư mục lớn nhất. Chỉ một thông báo cho tất cả cửa sổ VS Code của bạn. Xem [Theo dõi tài nguyên](#theo-dõi-tài-nguyên).
 - **Subagent và phần cứng:** tiến trình subagent, RAM/CPU máy và khối năng lực (tuỳ chọn) đọc từ `capacity.json` do [llm-bench](https://github.com/havv-workspaces/llm-bench) ghi.
 - **Trang Cài đặt** (nút bánh răng ở header): ngôn ngữ, chế độ cập nhật, cửa sổ ngữ cảnh và ngưỡng, tuỳ chọn cảnh báo phiên rảnh, và trình chỉnh file cấu hình của plugin session-handoff (xem [Tích hợp session-handoff](#tích-hợp-session-handoff)).
 - **Giao diện song ngữ:** Việt và English (`agentdeck.language`: `auto` / `vi` / `en`, đổi ngay từ header).
@@ -35,6 +36,8 @@ Hoặc trong VS Code: Extensions, menu `...`, "Install from VSIX...". Khởi đ�
 | macOS / Linux | `corepack pnpm install --ignore-workspace && corepack pnpm package && code --install-extension ./agentdeck-*.vsix` |
 
 Nếu có nhiều file `.vsix`, hãy cài đúng file vừa build theo tên.
+
+Build `.vsix` cũng build bộ quét ổ (`scan/`), cần [Rust](https://rustup.rs) (stable). Không có Rust thì chạy `corepack pnpm build` rồi `corepack pnpm exec vsce package --no-dependencies --allow-missing-repository`: extension vẫn chạy như cũ, chỉ nút **Quét ổ** không dùng được.
 
 ## Lệnh
 
@@ -70,8 +73,21 @@ Tìm `agentdeck` trong VS Code Settings. Cài đặt đánh dấu **machine** ch
 | `agentdeck.idleWarning.threshold` | `0` | any | phần trăm ngữ cảnh (1-100); `0` = theo `remindAt` của plugin session-handoff (mặc định plugin 70) |
 | `agentdeck.idleWarning.recentMinutes` | `60` | any | handoff mới hơn mức này được coi là gần đây |
 | `agentdeck.idleWarning.cooldownMinutes` | `60` | any | khoảng cách tối thiểu giữa hai cảnh báo của một phiên |
+| `agentdeck.resourceWarning.enabled` | `true` | machine | bật cảnh báo RAM và ổ đĩa |
+| `agentdeck.resourceWarning.ramPercent` | `75` | machine | phần trăm RAM đã dùng (1-100) bắt đầu cảnh báo |
+| `agentdeck.resourceWarning.diskPercent` | `75` | machine | phần trăm đã dùng của một ổ cố định (1-100) bắt đầu cảnh báo |
+| `agentdeck.resourceWarning.criticalPercent` | `90` | machine | từ mức này thông báo hiện dạng lỗi; không bao giờ thấp hơn hai ngưỡng trên |
+| `agentdeck.resourceWarning.cooldownMinutes` | `30` | machine | số phút trước khi cùng một cảnh báo hiện lại (cũng hiện lại khi tăng thêm 5 điểm) |
+| `agentdeck.resourceWarning.excludeDrives` | `[]` | machine | các ổ không theo dõi, ví dụ `["E:"]` |
 
 Cửa sổ ngữ cảnh mặc định 1.000.000 token là giả định và được ghi chú như vậy trong giao diện. Cảnh báo phiên rảnh: tối đa một thông báo cùng lúc; mỗi phiên chỉ nhắc lại sau thời gian chờ và khi ngữ cảnh tăng thêm khoảng 5 điểm %; "Bỏ qua phiên này" có hiệu lực đến khi phiên kết thúc.
+
+## Theo dõi tài nguyên
+
+- **Theo dõi gì:** RAM (10 giây một lần), mọi ổ cố định (30 giây một lần) và, chỉ khi có view đang mở, năm tiến trình ngốn RAM nhất theo tên (15 giây một lần). RAM đạt hoặc vượt `ramPercent`, hoặc một ổ đạt hoặc vượt `diskPercent`, sẽ hiện thông báo VS Code; từ `criticalPercent` thông báo hiện dạng lỗi. Ngưỡng, thời gian nghỉ và danh sách ổ loại trừ nằm ở trang Cài đặt ("Cảnh báo tài nguyên").
+- **Không làm phiền:** một tài nguyên chỉ cảnh báo một lần khi vượt ngưỡng và chỉ báo lại sau khi tăng thêm 5 điểm hoặc hết thời gian nghỉ; chỉ được coi là "đã hạ" khi xuống dưới ngưỡng 5 điểm (nên dao động 74/76% chỉ báo một lần). Nút **Bỏ qua** làm nó im lặng tới khi tài nguyên hạ xuống. Trạng thái "đã báo" nằm trong một file ở bộ nhớ toàn cục của extension, nên nhiều cửa sổ VS Code chỉ hiện một thông báo, không phải mỗi cửa sổ một cái.
+- **Quét ổ:** nút cạnh mỗi ổ chạy `agentdeck-scan`, một chương trình Rust nhỏ đóng gói trong `.vsix` (chỉ Windows x64). Nó liệt kê các thư mục lớn nhất; bấm một thư mục để quét sâu hơn, bấm đường dẫn phía trên để quay lại, **Mở trong trình quản lý tệp** để xem thư mục đó. Chỉ chạy khi bạn bấm nút, ở mức ưu tiên CPU và I/O thấp, và chỉ đọc metadata của tệp: không bao giờ mở, sửa hay xoá tệp. Symlink, junction và mount point không được đi vào, và tệp chỉ có trên đám mây không được tính. Kích thước là độ dài tệp và hardlink được tính một lần cho mỗi tên, nên quét `C:\` có thể cộng lại lớn hơn dung lượng đã dùng của ổ; cả hai con số đều được hiện. Kết quả chỉ nằm trong bộ nhớ.
+- **Tiến trình ngốn RAM:** chỉ tên và bộ nhớ, không bao giờ đọc dòng lệnh. Bộ nhớ dùng chung giữa các tiến trình cùng tên có thể bị tính hai lần, nên danh sách chỉ là ước lượng. Cảnh báo RAM dùng số liệu của hệ điều hành, không dùng danh sách này.
 
 ## Quyền riêng tư
 
@@ -79,6 +95,7 @@ Cửa sổ ngữ cảnh mặc định 1.000.000 token là giả định và đư
 - Chỉ đọc các trường số liệu và trạng thái: `message.usage`, bản ghi `cost-state`, `cwd`, dấu thời gian và trạng thái từ `~/.claude/projects/*/*.jsonl`, `sessions/*.json` và `subagents/*.meta.json`. Không đọc nội dung hội thoại và không bao giờ đọc `ide/*.lock` (chứa token xác thực).
 - Tên/tiêu đề phiên (tên do bạn đặt, hoặc `ai-title` mới nhất) chỉ hiện cục bộ trong webview và trong thông báo cảnh báo phiên rảnh; không bao giờ ghi log hay gửi đi.
 - Việc kiểm tra handoff chỉ đọc tên file và thời gian sửa trong thư mục handoff, không đọc nội dung.
+- Bộ theo dõi tài nguyên đọc RAM, dung lượng ổ và tên tiến trình kèm bộ nhớ; không bao giờ đọc dòng lệnh của tiến trình. Bộ quét ổ chỉ đọc metadata của tệp (tên và kích thước), và kết quả chỉ nằm trong bộ nhớ, không ghi ra đĩa hay log.
 
 ## Tự cập nhật (mặc định tắt)
 
@@ -97,7 +114,7 @@ Phát hành: `.github/workflows/version-bump.yml` nâng patch trên `dev` một 
 
 ## Ghi chú bảo mật
 
-- Workspace không tin cậy được hỗ trợ ở chế độ hạn chế: `agentdeck.update.*`, `claudeDir`, `capacityPath` và `repos` bị hạn chế ở đó (xem [Cấu hình](#cấu-hình)).
+- Workspace không tin cậy được hỗ trợ ở chế độ hạn chế: `agentdeck.update.*`, `claudeDir`, `capacityPath`, `repos` và `resourceWarning.*` bị hạn chế ở đó (xem [Cấu hình](#cấu-hình)).
 - Workspace ảo được hỗ trợ ở chế độ hạn chế.
 - GitHub token chỉ nằm trong SecretStorage hoặc biến môi trường của tiến trình; không ghi vào settings hay log.
 - Tự cập nhật kiểm tra checksum SHA-256 trước khi cài và tắt trừ khi bạn bật.
@@ -118,6 +135,8 @@ Trang Cài đặt có thể chỉnh file cấu hình của plugin Claude Code `s
 - Thứ tự cấu hình hiệu lực của plugin ở cảnh báo phiên rảnh (user, rồi `.claude` ở repo gốc, rồi `.claude` ở submodule) phản chiếu luật plugin nhưng chưa so với Claude Code chạy thật.
 - Tự cập nhật chưa thử end to end với Release thật (`installFromVSIX`, tải asset qua redirect của GitHub, trường `digest` của asset).
 - Trang Cài đặt, hộp thoại chọn thư mục và việc ghi settings Global đã test bằng mock và Chromium, chưa thử hết trong VS Code thật.
+- Theo dõi tài nguyên: thông báo, quy tắc một thông báo cho mọi cửa sổ và thẻ Cài đặt được phủ bằng unit test, mock và một bản giả lập webview trên Chromium, chưa kiểm bằng cửa sổ VS Code thật. Chưa đo chi phí của bộ theo dõi khi không mở view nào. Danh sách ổ dùng PowerShell `Get-CimInstance` và danh sách tiến trình dùng `tasklist`; định dạng số của các ngôn ngữ khác tiếng Anh mới chỉ được thử bằng dữ liệu mẫu.
+- Quét ổ: mới chạy thật một lần trên ổ hệ thống Windows (khoảng 1,07 triệu tệp trong 44 giây ở mức ưu tiên thấp). Chỉ có bản cho Windows x64; test của crate cũng chạy trên Linux ở CI nhưng không build binary Linux hay macOS. Các job CI và phát hành mới cho phần này chưa chạy trên GitHub.
 - Chỉ thử trên Windows; macOS và Linux kỳ vọng chạy (đường dẫn home theo từng hệ điều hành) nhưng chưa kiểm chứng. GPU chưa đo (hiển thị n/a).
 
 ## Phát triển
@@ -126,8 +145,11 @@ Trang Cài đặt có thể chỉnh file cấu hình của plugin Claude Code `s
 corepack pnpm install --ignore-workspace
 corepack pnpm typecheck
 corepack pnpm test           # vitest run
-corepack pnpm package        # build + agentdeck-<version>.vsix
+cargo test --manifest-path scan/Cargo.toml   # bộ quét ổ (Rust)
+corepack pnpm package        # build + bộ quét + agentdeck-<version>.vsix
 ```
+
+`scan/` là crate Rust `agentdeck-scan`; các test chạy binary thật sẽ bị bỏ qua khi chưa build binary, trừ khi đặt `AGENTDECK_REQUIRE_SCAN=1`.
 
 Cấu trúc: `src/extension/` (extension host: đọc `~/.claude`, theo dõi file, phần cứng, tự cập nhật, cảnh báo phiên rảnh), `src/i18n/` (toàn bộ chuỗi, vi + en), `webview/` (giao diện React + Vite), `test/` (chỉ fixture giả). Ghi chú thiết kế: [docs/design.md](docs/design.md).
 
