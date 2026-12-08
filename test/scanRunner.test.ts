@@ -172,5 +172,7 @@ describe("ScanRunner", () => {
     await r.runner.start("C:\\");
     r.runner.dispose();
     expect(r.children[0]!.killed).toBe(true);
+    // the lock release that follows is asynchronous: wait for it so the test leaves nothing behind in its temp dir
+    await vi.waitFor(() => expect(last(r.states).status).toBe("idle"));
   });
 });

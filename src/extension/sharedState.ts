@@ -46,9 +46,16 @@ export class FileSharedState {
     this.lockDir = join(dir, "lock");
   }
 
-  /** Read-modify-write under the lock. If the lock cannot be taken in about a second, fn still runs on the current
-   *  content and its result is returned, but nothing is written (a warning must never be blocked by the lock). */
+  /** Read-modify-write under the lock; a call that changes nothing skips the lock and the write. If the lock cannot be
+   *  taken in about a second, fn still runs on the current content and its result is returned, but nothing is written
+   *  (a warning must never be blocked by the lock). fn must be pure: it can run twice. */
   async update<T>(fn: (s: SharedFile) => { next: SharedFile; result: T }): Promise<T> {
+    // Fast path for the common tick: when fn would change nothing there is no need to lock or write (fn must be pure,
+    // it is run again under the lock when a change is needed). A change always goes through the lock, where the file
+    // is re-read, so two windows racing for the same notification or scan cannot both win.
+    const seen = await this.read();
+    const first = fn(seen);
+    if (JSON.stringify(first.next) === JSON.stringify(seen)) return first.result;
     await mkdir(this.dir, { recursive: true }).catch(() => undefined);
     const locked = await this.acquire();
     try {

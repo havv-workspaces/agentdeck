@@ -9,7 +9,7 @@ import { type Candidate, HANDOFF_COMMAND, IdleMonitor, normalizeIdleSettings } f
 import { effectiveHandoffConfig, recentHandoff, resolveHandoffDir } from "./handoff/resolver";
 import type { CapacityState, DiskInfo, HostToWebview, ProcessGroup, ResourceAlert, ResourceSettings, ScanState, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
 import { type Alert, ResourceMonitor, type Sample, normalizeResourceSettings } from "./resourceWarning";
-import { DriveLister, diskSamples, listProcesses, nodeExec, ramSample, readDisk, topProcesses } from "./resources";
+import { DriveLister, TopProcessesCache, diskSamples, listProcesses, nodeExec, ramSample, readDisk } from "./resources";
 import { ScanRunner, isRevealAllowed, nodeSpawn, parseScanMessage, resolveScanBinary } from "./scanRunner";
 import { FileSharedState } from "./sharedState";
 import { readMachineSetting } from "./machineConfig";
@@ -37,7 +37,6 @@ const IDLE_TICK_MS = 60_000;
 const CAPACITY_REFRESH_MS = 5000;
 const RESOURCE_TICK_MS = 10_000;
 const DISK_REFRESH_MS = 30_000;
-const TOP_REFRESH_MS = 15_000;
 const SCAN_TYPES = new Set(["scanStart", "scanCancel", "revealPath"]);
 
 export class Controller implements vscode.Disposable {
@@ -66,8 +65,7 @@ export class Controller implements vscode.Disposable {
   private disksAt = 0;
   private disksComplete = true;
   private driveNames: string[] = [];
-  private top: ProcessGroup[] | null = null;
-  private topAt = 0;
+  private readonly topCache = new TopProcessesCache(() => listProcesses(nodeExec, process.platform), () => Date.now());
   private alerts: ResourceAlert[] = [];
   private lastResource: ResourceSettings;
 
@@ -102,7 +100,7 @@ export class Controller implements vscode.Disposable {
       now: () => Date.now(),
       settings: () => this.resourceSettings(),
       samples: () => this.resourceSamples(),
-      top: () => this.refreshTop(),
+      top: () => this.topCache.refresh(),
       state: this.shared,
       show: (req) => this.showResourceAlert(req),
       onChoice: (choice, alert) => this.onResourceChoice(choice, alert),
@@ -174,17 +172,6 @@ export class Controller implements vscode.Disposable {
       this.disks = infos.filter((d): d is DiskInfo => d !== null);
     }
     return [ramSample(totalmem(), freemem()), ...diskSamples(this.disks)];
-  }
-
-  /** Heaviest processes by name, refreshed at most every TOP_REFRESH_MS and only when someone asks for them. */
-  private async refreshTop(): Promise<ProcessGroup[] | null> {
-    const now = Date.now();
-    if (now - this.topAt >= TOP_REFRESH_MS) {
-      this.topAt = now;
-      const all = await listProcesses(nodeExec, process.platform);
-      this.top = all ? topProcesses(all, 5) : null;
-    }
-    return this.top;
   }
 
   private async resourceTick(): Promise<void> {
@@ -395,12 +382,14 @@ export class Controller implements vscode.Disposable {
   private async build(): Promise<Snapshot> {
     const cfg = this.cfg();
     const capacity = await this.capacityState();
-    // The process list is only fetched while a view is open (and at most every TOP_REFRESH_MS).
+    // The process list is only fetched while a view is open, and never waited for: the snapshot uses the last known
+    // list and the next heartbeat carries the fresh one (a slow tasklist must not delay the whole dashboard).
+    if (this.anyVisible()) void this.topCache.refresh();
     const hardware = {
       ...this.sampler.sample(),
       disks: this.disks,
       disksComplete: this.disksComplete,
-      topProcesses: this.anyVisible() ? await this.refreshTop() : null,
+      topProcesses: this.anyVisible() ? this.topCache.get() : null,
       alerts: this.alerts,
     };
     return buildSnapshot({

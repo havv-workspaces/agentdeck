@@ -236,6 +236,10 @@ fn process(shared: &Shared, task: Task) -> Rec {
             // symlink, junction or mount point (the std library reports all name-surrogate reparse points here)
             shared.reparse.fetch_add(1, Ordering::SeqCst);
         } else if ft.is_dir() {
+            if !should_enter_dir(dir_attributes(&entry)) {
+                shared.cloud.fetch_add(1, Ordering::SeqCst);
+                continue;
+            }
             subs.push(Task { id: shared.next_id.fetch_add(1, Ordering::SeqCst), parent: task.id, depth: task.depth + 1, path: entry.path() });
         } else if ft.is_file() {
             match entry.metadata() {
@@ -259,4 +263,40 @@ fn process(shared: &Shared, task: Task) -> Rec {
         shared.cv.notify_all();
     }
     rec
+}
+
+/// Whether a directory may be read. A cloud placeholder directory (OneDrive and other Cloud Files providers) is not
+/// populated: listing it makes the sync client fetch the listing over the network, and its files take no space here.
+pub(crate) fn should_enter_dir(attrs: u32) -> bool {
+    !winattr::is_cloud_only(attrs)
+}
+
+/// Attributes of a directory entry: free on Windows (they come with the listing), not needed elsewhere.
+fn dir_attributes(entry: &fs::DirEntry) -> u32 {
+    #[cfg(windows)]
+    {
+        entry.metadata().map(|m| winattr::attributes(&m)).unwrap_or(0)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = entry;
+        0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cloud_placeholder_directories_are_not_entered() {
+        const DIR: u32 = 0x10;
+        const REPARSE: u32 = 0x400;
+        assert!(!should_enter_dir(DIR | 0x0040_0000), "RECALL_ON_DATA_ACCESS");
+        assert!(!should_enter_dir(DIR | 0x0004_0000), "RECALL_ON_OPEN");
+        assert!(!should_enter_dir(DIR | 0x1000), "OFFLINE");
+        assert!(should_enter_dir(DIR), "an ordinary directory");
+        assert!(should_enter_dir(DIR | REPARSE), "a reparse point that is not a placeholder (e.g. a pinned folder) is still read");
+        assert!(should_enter_dir(0), "no attributes (non-Windows)");
+    }
 }

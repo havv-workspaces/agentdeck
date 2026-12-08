@@ -62,11 +62,19 @@ export function topProcesses(groups: ProcessGroup[], n: number): ProcessGroup[] 
   return groups.slice(0, n);
 }
 
+/** %SystemRoot%\System32, or C:\Windows\System32 when SystemRoot is missing or not an absolute drive path. System tools are
+ *  started by absolute path: on Windows a bare name is looked up in the working directory first, where a cloned repo could plant one. */
+export function windowsSystem32(env: NodeJS.ProcessEnv = process.env): string {
+  const root = env.SystemRoot;
+  const base = typeof root === "string" && /^[A-Za-z]:\\/.test(root) ? root.replace(/\\+$/, "") : "C:\\Windows";
+  return `${base}\\System32`;
+}
+
 /** null when the command fails; an empty list when it prints nothing usable. */
-export async function listProcesses(exec: Exec, platform: NodeJS.Platform): Promise<ProcessGroup[] | null> {
+export async function listProcesses(exec: Exec, platform: NodeJS.Platform, env: NodeJS.ProcessEnv = process.env): Promise<ProcessGroup[] | null> {
   try {
-    if (platform === "win32") return parseTasklistCsv(await exec("tasklist", ["/FO", "CSV", "/NH"], 10_000));
-    return parsePsOutput(await exec("ps", ["-A", "-o", "comm=,rss="], 10_000));
+    if (platform === "win32") return parseTasklistCsv(await exec(`${windowsSystem32(env)}\\tasklist.exe`,["/FO", "CSV", "/NH"], 10_000));
+    return parsePsOutput(await exec("/bin/ps", ["-A", "-o", "comm=,rss="], 10_000));
   } catch {
     return null;
   }
@@ -108,7 +116,7 @@ export function parseDriveList(text: string): string[] {
 }
 
 const DRIVE_TTL_MS = 10 * 60_000;
-const DRIVE_FAIL_TTL_MS = 60_000;
+const DRIVE_FAIL_TTL_MS = DRIVE_TTL_MS; // a failing PowerShell (blocked by policy, hung) is not retried more often than a working one
 const PS_COMMAND = "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { $_.DeviceID }";
 
 /** Fixed drives. Windows: one PowerShell call, cached 10 minutes (1 minute after a failure, which falls back). */
@@ -120,6 +128,7 @@ export class DriveLister {
     private readonly fallback: () => string[],
     private readonly now: () => number,
     private readonly platform: NodeJS.Platform = process.platform,
+    private readonly env: NodeJS.ProcessEnv = process.env,
   ) {}
 
   async list(): Promise<{ drives: string[]; complete: boolean }> {
@@ -129,7 +138,7 @@ export class DriveLister {
     let value: { drives: string[]; complete: boolean };
     let ttl = DRIVE_TTL_MS;
     try {
-      const drives = parseDriveList(await this.exec("powershell", ["-NoProfile", "-NonInteractive", "-Command", PS_COMMAND], 15_000));
+      const drives = parseDriveList(await this.exec(`${windowsSystem32(this.env)}\\WindowsPowerShell\\v1.0\\powershell.exe`,["-NoProfile", "-NonInteractive", "-Command", PS_COMMAND], 15_000));
       if (drives.length === 0) throw new Error("no drives");
       value = { drives, complete: true };
     } catch {
@@ -138,5 +147,38 @@ export class DriveLister {
     }
     this.cache = { at: t, ttl, value };
     return value;
+  }
+}
+
+/** Heaviest processes, refreshed at most once per ttl. get() never waits (the dashboard must not block on tasklist). */
+export class TopProcessesCache {
+  private value: ProcessGroup[] | null = null;
+  private at = Number.NEGATIVE_INFINITY;
+  private inflight: Promise<ProcessGroup[] | null> | undefined;
+
+  constructor(
+    private readonly list: () => Promise<ProcessGroup[] | null>,
+    private readonly now: () => number,
+    private readonly ttlMs = 15_000,
+    private readonly n = 5,
+  ) {}
+
+  get(): ProcessGroup[] | null {
+    return this.value;
+  }
+
+  refresh(): Promise<ProcessGroup[] | null> {
+    if (this.inflight) return this.inflight;
+    if (this.now() - this.at < this.ttlMs) return Promise.resolve(this.value);
+    this.inflight = this.list()
+      .then((all) => {
+        this.value = all ? topProcesses(all, this.n) : null;
+        this.at = this.now();
+        return this.value;
+      })
+      .finally(() => {
+        this.inflight = undefined;
+      });
+    return this.inflight;
   }
 }

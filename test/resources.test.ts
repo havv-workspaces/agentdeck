@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import type { ProcessGroup } from "../src/shared/protocol";
 import {
   DriveLister,
+  TopProcessesCache,
   type Exec,
   diskSamples,
   listProcesses,
@@ -68,18 +70,67 @@ describe("topProcesses", () => {
 });
 
 describe("listProcesses", () => {
-  it("runs tasklist on win32 and ps elsewhere", async () => {
+  it("runs tasklist and ps by absolute path (a bare name could be hijacked from the working directory)", async () => {
     const exec = vi.fn<Exec>(async () => row("a.exe", 1, "10 K"));
-    expect(await listProcesses(exec, "win32")).toEqual([{ name: "a.exe", count: 1, rssBytes: 10240 }]);
-    expect(exec).toHaveBeenCalledWith("tasklist", ["/FO", "CSV", "/NH"], expect.any(Number));
+    expect(await listProcesses(exec, "win32", { SystemRoot: "C:\\Windows" })).toEqual([{ name: "a.exe", count: 1, rssBytes: 10240 }]);
+    expect(exec).toHaveBeenCalledWith("C:\\Windows\\System32\\tasklist.exe", ["/FO", "CSV", "/NH"], expect.any(Number));
     const ps = vi.fn<Exec>(async () => "node 10");
-    await listProcesses(ps, "linux");
-    expect(ps).toHaveBeenCalledWith("ps", ["-A", "-o", "comm=,rss="], expect.any(Number));
+    await listProcesses(ps, "linux", {});
+    expect(ps).toHaveBeenCalledWith("/bin/ps", ["-A", "-o", "comm=,rss="], expect.any(Number));
+  });
+
+  it("ignores a SystemRoot that is not an absolute drive path", async () => {
+    const exec = vi.fn<Exec>(async () => "");
+    for (const bad of [undefined, "", "relative\\evil", "\\\\server\\share", ".\\x"]) {
+      exec.mockClear();
+      await listProcesses(exec, "win32", { SystemRoot: bad });
+      expect(exec.mock.calls[0]![0], String(bad)).toBe("C:\\Windows\\System32\\tasklist.exe");
+    }
   });
 
   it("returns null when the command fails and an empty list when it prints nothing", async () => {
     expect(await listProcesses(async () => Promise.reject(new Error("boom")), "win32")).toBeNull();
     expect(await listProcesses(async () => "", "win32")).toEqual([]);
+  });
+});
+
+describe("TopProcessesCache", () => {
+  const g = (n: number): ProcessGroup[] => Array.from({ length: n }, (_, i) => ({ name: `p${i}`, count: 1, rssBytes: 100 - i }));
+
+  it("get() never waits: it returns the last known value while a refresh is still running", async () => {
+    let release!: (v: ProcessGroup[]) => void;
+    const list = vi.fn(() => new Promise<ProcessGroup[] | null>((r) => (release = r)));
+    const c = new TopProcessesCache(list, () => 0);
+    expect(c.get()).toBeNull();
+    const p = c.refresh();
+    expect(c.get()).toBeNull(); // still pending: no blocking
+    release(g(8));
+    expect(await p).toHaveLength(5);
+    expect(c.get()).toHaveLength(5);
+  });
+
+  it("refreshes at most once per ttl and shares one in-flight call", async () => {
+    let t = 0;
+    const list = vi.fn(async () => g(3));
+    const c = new TopProcessesCache(list, () => t, 15_000);
+    await Promise.all([c.refresh(), c.refresh(), c.refresh()]);
+    expect(list).toHaveBeenCalledTimes(1);
+    t = 14_999;
+    await c.refresh();
+    expect(list).toHaveBeenCalledTimes(1);
+    t = 15_000;
+    await c.refresh();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps null after a failed listing and tries again after the ttl", async () => {
+    let t = 0;
+    const list = vi.fn(async () => null);
+    const c = new TopProcessesCache(list, () => t, 15_000);
+    expect(await c.refresh()).toBeNull();
+    t = 15_000;
+    await c.refresh();
+    expect(list).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -120,9 +171,9 @@ describe("DriveLister", () => {
   it("lists fixed drives from PowerShell with safe flags and caches for 10 minutes", async () => {
     let t = 0;
     const exec = vi.fn<Exec>(async () => "C:\r\nD:\r\n");
-    const l = new DriveLister(exec, () => ["C:"], () => t, "win32");
+    const l = new DriveLister(exec, () => ["C:"], () => t, "win32", { SystemRoot: "C:\\Windows" });
     expect(await l.list()).toEqual({ drives: ["C:", "D:"], complete: true });
-    expect(exec.mock.calls[0]![0]).toBe("powershell");
+    expect(exec.mock.calls[0]![0]).toBe("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
     expect(exec.mock.calls[0]![1]).toEqual(expect.arrayContaining(["-NoProfile", "-NonInteractive"]));
     t = 9 * 60_000;
     await l.list();
@@ -137,6 +188,19 @@ describe("DriveLister", () => {
     expect(await failing.list()).toEqual({ drives: ["C:"], complete: false });
     const empty = new DriveLister(async () => "", () => ["C:"], () => 0, "win32");
     expect(await empty.list()).toEqual({ drives: ["C:"], complete: false });
+  });
+
+  it("after a failure it falls back and does not start PowerShell again for 10 minutes", async () => {
+    let t = 0;
+    const exec = vi.fn<Exec>(async () => Promise.reject(new Error("blocked by policy")));
+    const l = new DriveLister(exec, () => ["C:"], () => t, "win32", { SystemRoot: "C:\\Windows" });
+    await l.list();
+    t = 9 * 60_000;
+    expect(await l.list()).toEqual({ drives: ["C:"], complete: false });
+    expect(exec).toHaveBeenCalledTimes(1);
+    t = 10 * 60_000 + 1;
+    await l.list();
+    expect(exec).toHaveBeenCalledTimes(2);
   });
 
   it("returns the root on non-Windows without running anything", async () => {

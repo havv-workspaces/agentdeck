@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { mkdir, utimes } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -50,8 +51,31 @@ describe("FileSharedState", () => {
     await mkdir(join(dir, "lock")); // fresh lock that never goes away
     const s = new FileSharedState(dir, Date.now);
     const started = Date.now();
-    const r = await s.update((f) => ({ next: f, result: 42 }));
+    const r = await s.update((f) => ({ next: { ...f, warn: { ...f.warn, ram: entry } }, result: 42 }));
     expect(r).toBe(42);
     expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it("an update that changes nothing takes no lock and does not rewrite the file", async () => {
+    const dir = await tmpDir();
+    const s = new FileSharedState(dir, Date.now);
+    await s.update((f) => ({ next: { ...f, warn: { ram: entry } }, result: undefined }));
+    const old = new Date(2020, 0, 1);
+    await utimes(join(dir, "state.json"), old, old);
+    await mkdir(join(dir, "lock")); // held: an unchanged update must not even look at it
+    const t0 = Date.now();
+    const r = await s.update((f) => ({ next: f, result: f.warn.ram?.percent }));
+    expect(r).toBe(80);
+    expect(Date.now() - t0).toBeLessThan(300);
+    expect(statSync(join(dir, "state.json")).mtimeMs).toBe(old.getTime());
+  });
+
+  it("a changing update re-reads under the lock, so two racing windows cannot both win", async () => {
+    const dir = await tmpDir();
+    const a = new FileSharedState(dir, Date.now);
+    const b = new FileSharedState(dir, Date.now);
+    const claim = (id: string) => (f: SharedFile) => (f.warn.ram ? { next: f, result: false } : { next: { ...f, warn: { ram: { ...entry, percent: id === "a" ? 1 : 2 } } }, result: true });
+    const [x, y] = await Promise.all([a.update(claim("a")), b.update(claim("b"))]);
+    expect([x, y].filter(Boolean)).toHaveLength(1);
   });
 });

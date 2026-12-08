@@ -79,6 +79,27 @@ describe("release.yml", () => {
     expect(scan).toMatch(/if-no-files-found: error/);
   });
 
+  it("uploads the scanner BEFORE any npm package is installed (a dependency's install script must not be able to swap the exe)", () => {
+    const scan = job("scan", "vsix");
+    const upload = scan.indexOf("upload-artifact@");
+    expect(upload).toBeGreaterThan(-1);
+    for (const later of ["pnpm install", "pnpm/action-setup", "actions/setup-node", "pnpm test"]) {
+      expect(scan.indexOf(later), later).toBeGreaterThan(upload);
+    }
+  });
+
+  it("records the sha256 of the exe in the scan job and verifies it in the vsix job", () => {
+    const scan = job("scan", "vsix");
+    expect(scan).toMatch(/outputs:\n\s+sha256: \$\{\{ steps\.hash\.outputs\.sha256 \}\}/);
+    expect(scan).toMatch(/id: hash/);
+    expect(scan.indexOf("id: hash")).toBeLessThan(scan.indexOf("upload-artifact@"));
+    const vsix = job("vsix");
+    expect(vsix).toMatch(/EXPECTED: \$\{\{ needs\.scan\.outputs\.sha256 \}\}/);
+    expect(vsix).toMatch(/sha256sum -c/);
+    expect(vsix.indexOf("sha256sum -c")).toBeGreaterThan(vsix.indexOf("download-artifact@"));
+    expect(vsix.indexOf("sha256sum -c")).toBeLessThan(vsix.indexOf("vsce package"));
+  });
+
   it("packages the vsix only after the scanner job and puts the binary into bin/", () => {
     const vsix = job("vsix");
     expect(vsix).toMatch(/needs: \[decide, scan\]/);
