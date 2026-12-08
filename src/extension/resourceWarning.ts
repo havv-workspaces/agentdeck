@@ -1,3 +1,6 @@
+import type { ProcessGroup } from "./resources";
+import type { FileSharedState } from "./sharedState";
+
 // Resource warnings: pure decision logic (RAM and fixed drives over a threshold). No vscode import, no I/O.
 // Anti-nag rules: warn once on crossing, re-warn only after +MIN_PERCENT_STEP points or the cooldown, and clear a
 // resource only when it falls HYSTERESIS points below its threshold (so 74/76 oscillation warns once).
@@ -125,4 +128,62 @@ export function decideResourceWarnings(samples: Sample[], s: ResourceSettings, m
 export function ignoreAlert(memory: WarnMemory, id: string): WarnMemory {
   const cur = memory[id];
   return cur ? { ...memory, [id]: { ...cur, ignored: true } } : { ...memory };
+}
+
+export interface MonitorDeps {
+  now(): number;
+  settings(): ResourceSettings;
+  samples(): Promise<Sample[]>;
+  top(): Promise<ProcessGroup[] | null>;
+  state: Pick<FileSharedState, "update">;
+  /** shows the notification; resolves when the user picks a button or dismisses it (can be much later) */
+  show(req: { alert: Alert; top: ProcessGroup[] | null }): Promise<"open" | "scan" | "ignore" | undefined>;
+  onChoice(choice: "open" | "scan", alert: Alert): void;
+}
+
+const TOP_IN_NOTIFICATION = 3;
+
+/** One tick = decide under the cross-window lock (so only one window wins a notification), then present. */
+export class ResourceMonitor {
+  private readonly pending = new Set<Promise<void>>();
+
+  constructor(private readonly deps: MonitorDeps) {}
+
+  /** Returns the alerts currently over threshold (for the UI). Never throws and never waits for the user. */
+  async tick(): Promise<Alert[]> {
+    try {
+      const s = this.deps.settings();
+      if (!s.enabled) return [];
+      const samples = await this.deps.samples();
+      const now = this.deps.now();
+      const d = await this.deps.state.update<Decision>((file) => {
+        const r = decideResourceWarnings(samples, s, file.warn, now);
+        return { next: { ...file, warn: r.memory }, result: r };
+      });
+      for (const alert of d.toShow) {
+        const p = this.present(alert).finally(() => this.pending.delete(p));
+        this.pending.add(p);
+      }
+      return d.alerts;
+    } catch {
+      return [];
+    }
+  }
+
+  /** Resolves when every notification shown so far has been answered or dismissed (used by tests and dispose). */
+  async flush(): Promise<void> {
+    await Promise.all([...this.pending]);
+  }
+
+  private async present(alert: Alert): Promise<void> {
+    try {
+      const top = alert.kind === "ram" ? ((await this.deps.top())?.slice(0, TOP_IN_NOTIFICATION) ?? null) : null;
+      const choice = await this.deps.show({ alert, top });
+      if (choice === "ignore") {
+        await this.deps.state.update((file) => ({ next: { ...file, warn: ignoreAlert(file.warn, alert.id) }, result: undefined }));
+      } else if (choice) this.deps.onChoice(choice, alert);
+    } catch {
+      // best effort: a failing notification must not break the loop
+    }
+  }
 }
