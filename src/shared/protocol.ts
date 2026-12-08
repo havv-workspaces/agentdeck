@@ -253,8 +253,31 @@ export interface Snapshot {
   skippedLines: number;
 }
 
+/** Output of agentdeck-scan (schema 1). */
+export interface ScanResult {
+  schema: 1;
+  root: string;
+  totalBytes: number;
+  files: number;
+  dirs: number;
+  skipped: { denied: number; reparse: number; cloud: number; errors: number };
+  elapsedMs: number;
+  truncated: boolean;
+  trimmed: boolean;
+  children: { path: string; bytes: number; files: number }[];
+  largest: { path: string; bytes: number }[];
+}
+
+export type ScanState =
+  | { status: "idle" }
+  | { status: "running"; root: string; startedAt: number }
+  | { status: "done"; result: ScanResult; usedBytes: number | null }
+  | { status: "error"; message: string }
+  | { status: "unavailable"; reason: "platform" | "missing" | "busy" };
+
 export type HostToWebview =
   | { type: "snapshot"; snapshot: Snapshot }
+  | { type: "scanState"; state: ScanState }
   | { type: "handoffState"; state: HandoffState }
   | { type: "handoffSaved"; ok: boolean; errors: { field: string; code: string }[]; file: string }
   | { type: "handoffDirPicked"; dir: string | null };
@@ -270,4 +293,7 @@ export type WebviewToHost =
   | { type: "hoPickDir"; scope: HandoffScope }
   | { type: "copyInstall" }
   | { type: "checkUpdate" }
-  | { type: "setToken" };
+  | { type: "setToken" }
+  | { type: "scanStart"; root: string }
+  | { type: "scanCancel" }
+  | { type: "revealPath"; path: string };
