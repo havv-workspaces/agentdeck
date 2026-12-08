@@ -27,6 +27,19 @@ export class HardwareSampler {
       if (dt > 0) this.last = Math.min(100, Math.max(0, (1 - di / dt) * 100));
     }
     this.prev = cur;
-    return { ramTotal: totalmem(), ramFree: freemem(), cpuPercent: this.last, gpu: "n/a" };
+    const ramTotal = totalmem();
+    const ramFree = freemem();
+    // disks, topProcesses and alerts are filled in by the Controller (they need async sampling)
+    return {
+      ramTotal,
+      ramFree,
+      ramUsedPercent: ramTotal > 0 ? ((ramTotal - ramFree) / ramTotal) * 100 : 0,
+      disks: [],
+      disksComplete: true,
+      topProcesses: null,
+      alerts: [],
+      cpuPercent: this.last,
+      gpu: "n/a",
+    };
   }
 }

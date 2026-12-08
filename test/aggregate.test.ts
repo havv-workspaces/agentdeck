@@ -40,7 +40,7 @@ const mk = (sc: Scanner, over: Partial<Parameters<typeof buildSnapshot>[0]> = {}
     assigner: new RepoAssigner([ms, resume], "D:/Workspaces"),
     context: normalizeContextSettings({ windows: { default: 2500 } }),
     pricing: {},
-    hardware: { ramTotal: 1, ramFree: 1, cpuPercent: null, gpu: "n/a" },
+    hardware: { ramTotal: 1, ramFree: 1, ramUsedPercent: 0, disks: [], disksComplete: true, topProcesses: null, alerts: [], cpuPercent: null, gpu: "n/a" },
     capacity: () => ({ kind: "hidden" }),
     isAlive: () => true,
     now: Date.parse("2026-12-01T12:00:00Z"),

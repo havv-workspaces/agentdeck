@@ -1,22 +1,11 @@
 import { execFile } from "node:child_process";
+import type { DiskInfo, ProcessGroup } from "../shared/protocol";
 import type { Sample } from "./resourceWarning";
+
+export type { DiskInfo, ProcessGroup };
 
 // Samplers for the resource monitor: process list (names and RAM only, never command lines), fixed drives and
 // RAM. Parsers are pure; commands run through an injected Exec (argv array, no shell) so everything is testable.
-
-export interface ProcessGroup {
-  name: string;
-  count: number;
-  rssBytes: number;
-}
-
-export interface DiskInfo {
-  mount: string;
-  label: string;
-  totalBytes: number;
-  freeBytes: number;
-  usedPercent: number;
-}
 
 export type Exec = (cmd: string, args: string[], timeoutMs: number) => Promise<string>;
 export type StatfsFn = (path: string) => Promise<{ bsize: number; blocks: number; bavail: number }>;

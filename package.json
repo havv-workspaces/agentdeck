@@ -28,7 +28,13 @@
         "agentdeck.update.intervalHours",
         "agentdeck.claudeDir",
         "agentdeck.capacityPath",
-        "agentdeck.repos"
+        "agentdeck.repos",
+        "agentdeck.resourceWarning.enabled",
+        "agentdeck.resourceWarning.ramPercent",
+        "agentdeck.resourceWarning.diskPercent",
+        "agentdeck.resourceWarning.criticalPercent",
+        "agentdeck.resourceWarning.cooldownMinutes",
+        "agentdeck.resourceWarning.excludeDrives"
       ]
     },
     "virtualWorkspaces": {
@@ -149,6 +155,52 @@
           "default": 60,
           "minimum": 1,
           "description": "%setting.idleWarning.cooldownMinutes%"
+        },
+        "agentdeck.resourceWarning.enabled": {
+          "scope": "machine",
+          "type": "boolean",
+          "default": true,
+          "description": "%setting.resourceWarning.enabled%"
+        },
+        "agentdeck.resourceWarning.ramPercent": {
+          "scope": "machine",
+          "type": "integer",
+          "default": 75,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "%setting.resourceWarning.ramPercent%"
+        },
+        "agentdeck.resourceWarning.diskPercent": {
+          "scope": "machine",
+          "type": "integer",
+          "default": 75,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "%setting.resourceWarning.diskPercent%"
+        },
+        "agentdeck.resourceWarning.criticalPercent": {
+          "scope": "machine",
+          "type": "integer",
+          "default": 90,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "%setting.resourceWarning.criticalPercent%"
+        },
+        "agentdeck.resourceWarning.cooldownMinutes": {
+          "scope": "machine",
+          "type": "integer",
+          "default": 30,
+          "minimum": 1,
+          "maximum": 10080,
+          "description": "%setting.resourceWarning.cooldownMinutes%"
+        },
+        "agentdeck.resourceWarning.excludeDrives": {
+          "scope": "machine",
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Za-z]:$" },
+          "maxItems": 26,
+          "default": [],
+          "description": "%setting.resourceWarning.excludeDrives%"
         },
         "agentdeck.claudeDir": {
           "scope": "machine",

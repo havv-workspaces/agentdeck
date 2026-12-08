@@ -1,19 +1,11 @@
-import type { ProcessGroup } from "./resources";
+import type { ProcessGroup, ResourceAlert, ResourceSettings } from "../shared/protocol";
 import type { FileSharedState } from "./sharedState";
 
 // Resource warnings: pure decision logic (RAM and fixed drives over a threshold). No vscode import, no I/O.
 // Anti-nag rules: warn once on crossing, re-warn only after +MIN_PERCENT_STEP points or the cooldown, and clear a
 // resource only when it falls HYSTERESIS points below its threshold (so 74/76 oscillation warns once).
 
-export interface ResourceSettings {
-  enabled: boolean;
-  ramPercent: number;
-  diskPercent: number;
-  criticalPercent: number;
-  cooldownMinutes: number;
-  /** drives not monitored, as "C:" */
-  excludeDrives: string[];
-}
+export type { ResourceSettings };
 
 export const RESOURCE_DEFAULTS: ResourceSettings = {
   enabled: true,
@@ -48,13 +40,7 @@ export interface WarnState {
 }
 export type WarnMemory = Record<string, WarnState>;
 
-export interface Alert {
-  id: string;
-  kind: "ram" | "disk";
-  label: string;
-  level: "warn" | "critical";
-  percent: number;
-}
+export type Alert = ResourceAlert;
 
 const clampInt = (v: unknown, lo: number, hi: number, d: number): number =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;

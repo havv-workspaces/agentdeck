@@ -28,4 +28,10 @@ export const MACHINE_SCOPED_SETTINGS = [
   "agentdeck.claudeDir",
   "agentdeck.capacityPath",
   "agentdeck.repos",
+  "agentdeck.resourceWarning.enabled",
+  "agentdeck.resourceWarning.ramPercent",
+  "agentdeck.resourceWarning.diskPercent",
+  "agentdeck.resourceWarning.criticalPercent",
+  "agentdeck.resourceWarning.cooldownMinutes",
+  "agentdeck.resourceWarning.excludeDrives",
 ] as const;

@@ -59,9 +59,51 @@ export interface AgentRow {
   lastActivity: number;
 }
 
+export interface ProcessGroup {
+  name: string;
+  count: number;
+  rssBytes: number;
+}
+
+export interface DiskInfo {
+  mount: string;
+  label: string;
+  totalBytes: number;
+  freeBytes: number;
+  usedPercent: number;
+}
+
+export interface ResourceSettings {
+  enabled: boolean;
+  ramPercent: number;
+  diskPercent: number;
+  criticalPercent: number;
+  cooldownMinutes: number;
+  /** drives not monitored, as "C:" */
+  excludeDrives: string[];
+}
+
+export interface ResourceAlert {
+  id: string;
+  kind: "ram" | "disk";
+  label: string;
+  level: "warn" | "critical";
+  percent: number;
+}
+
 export interface HardwareInfo {
   ramTotal: number;
   ramFree: number;
+  /** 0..100 */
+  ramUsedPercent: number;
+  /** fixed drives (empty until the first disk sample) */
+  disks: DiskInfo[];
+  /** false when the drive list could not be read in full (fallback used) */
+  disksComplete: boolean;
+  /** heaviest processes by name; null when not sampled (no view open) or the command failed */
+  topProcesses: ProcessGroup[] | null;
+  /** resources currently over their threshold */
+  alerts: ResourceAlert[];
   /** 0..100, null until two samples exist */
   cpuPercent: number | null;
   gpu: "n/a";
@@ -179,7 +221,13 @@ export type SettingKey =
   | "idleWarning.idleMinutes"
   | "idleWarning.threshold"
   | "idleWarning.recentMinutes"
-  | "idleWarning.cooldownMinutes";
+  | "idleWarning.cooldownMinutes"
+  | "resourceWarning.enabled"
+  | "resourceWarning.ramPercent"
+  | "resourceWarning.diskPercent"
+  | "resourceWarning.criticalPercent"
+  | "resourceWarning.cooldownMinutes"
+  | "resourceWarning.excludeDrives";
 
 export interface Snapshot {
   /** resolved UI language (setting agentdeck.language + VS Code language) */
@@ -189,6 +237,7 @@ export interface Snapshot {
   /** minutes of inactivity after which a live session shows the "idle" badge; 0 = idle warning disabled */
   idleMinutes: number;
   /** effective agentdeck.idleWarning.* (for the Settings page) */
+  resourceSettings: ResourceSettings;
   idleSettings: { enabled: boolean; idleMinutes: number; threshold: number; recentMinutes: number; cooldownMinutes: number };
   /** effective agentdeck.contextWindows (default entry included) */
   windows: Record<string, number>;
