@@ -6,6 +6,8 @@ import type {
   HardwareInfo,
   HostToWebview,
   RepoRow,
+  ResourceSettings,
+  ScanState,
   SessionRow,
   Snapshot,
   Tokens,
@@ -13,9 +15,11 @@ import type {
 } from "../../src/shared/protocol";
 import { type Lang, type StringKey, sessionLabel, t as tr } from "../../src/i18n/strings";
 import { describeUpdateError } from "../../src/i18n/updateError";
+import { Scan } from "./Scan";
 import { Sessions } from "./Sessions";
 import { GearIcon, SettingsPage } from "./Settings";
 import { adviceFor, fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "./format";
+import { barPercent, levelClass, meterClass } from "./resourceModel";
 
 declare function acquireVsCodeApi(): { postMessage(m: WebviewToHost): void; getState?(): unknown; setState?(s: unknown): void };
 const vscode = acquireVsCodeApi();
@@ -30,6 +34,7 @@ const sumTokens = (t: Tokens) => t.input + t.output + t.cacheRead + t.cacheWrite
 export function App() {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [cpu, setCpu] = useState<number[]>([]);
+  const [scan, setScan] = useState<ScanState>({ status: "idle" });
   const [page, setPage] = useState<"main" | "settings">("main");
   const [showClosed, setShowClosed] = useState<boolean>(() => (vscode.getState?.() as { showClosed?: boolean } | undefined)?.showClosed === true);
   const toggleClosed = (v: boolean) => {
@@ -39,6 +44,10 @@ export function App() {
 
   useEffect(() => {
     const onMsg = (e: MessageEvent<HostToWebview>) => {
+      if (e.data?.type === "scanState") {
+        setScan(e.data.state);
+        return;
+      }
       if (e.data?.type !== "snapshot") return;
       setSnap(e.data.snapshot);
       const c = e.data.snapshot.hardware.cpuPercent;
@@ -94,7 +103,7 @@ export function App() {
         onOpenSettings={() => setPage("settings")}
       />
       <Agents rows={snap.agents} now={snap.generatedAt} lang={lang} t={t} />
-      <Hardware hw={snap.hardware} cpu={cpu} lang={lang} t={t} />
+      <Hardware hw={snap.hardware} rs={snap.resourceSettings} scan={scan} cpu={cpu} lang={lang} t={t} />
       <Capacity state={snap.capacity} lang={lang} t={t} />
       <UpdateLine u={snap.update} t={t} lang={lang} />
       {snap.skippedLines > 0 && <p className="muted">{t("app.skipped", { n: fmtNum(snap.skippedLines, lang) })}</p>}
@@ -200,20 +209,84 @@ function Agents({ rows, now, lang, t }: { rows: AgentRow[]; now: number } & P) {
   );
 }
 
-function Hardware({ hw, cpu, lang, t }: { hw: HardwareInfo; cpu: number[] } & P) {
+/** A labelled bar with a threshold tick. The level is also written (icon + word), never colour alone. */
+function Meter({ label, percent, detail, threshold, critical, t, extra }: { label: string; percent: number; detail: string; threshold: number; critical: number; t: T; extra?: React.ReactNode }) {
+  const level = levelClass(percent, threshold, critical);
+  return (
+    <div className="meter">
+      <div className="small meter-head">
+        <span>{label}</span>
+        <span className="muted">{detail}</span>
+        {level !== "ok" && (
+          <span className={`lvl ${level}`} role="status">
+            {level === "critical" ? `⛔ ${t("resource.level.critical")}` : `⚠ ${t("resource.level.warn")}`}
+          </span>
+        )}
+      </div>
+      <div className="bar meter-bar">
+        <div className={`fill ${meterClass(level)}`} style={{ width: `${barPercent(percent, 100)}%` }} />
+        {threshold <= 100 && <span className="meter-tick" style={{ left: `${threshold}%` }} title={t("resource.warnsAt", { percent: threshold })} />}
+      </div>
+      {extra}
+    </div>
+  );
+}
+
+function Hardware({ hw, rs, scan, cpu, lang, t }: { hw: HardwareInfo; rs: ResourceSettings; scan: ScanState; cpu: number[] } & P) {
   const used = hw.ramTotal - hw.ramFree;
-  const pct = hw.ramTotal ? (used / hw.ramTotal) * 100 : 0;
+  const pct = hw.ramUsedPercent;
+  const procs = hw.topProcesses ?? [];
   return (
     <section>
       <h2>{t("hardware.title")}</h2>
-      <div className="small">
-        RAM {fmtBytes(used, lang)} / {fmtBytes(hw.ramTotal, lang)} ({fmtNum(pct, lang)}%)
-      </div>
-      <div className="bar">
-        <div className={`fill ${pct >= 90 ? "warn" : pct >= 75 ? "compact" : "ok"}`} style={{ width: `${pct}%` }} />
-      </div>
+      <Meter
+        label={t("resource.ram")}
+        percent={pct}
+        detail={`${fmtBytes(used, lang)} / ${fmtBytes(hw.ramTotal, lang)} (${fmtNum(pct, lang)}%)`}
+        threshold={rs.ramPercent}
+        critical={rs.criticalPercent}
+        t={t}
+      />
       <div className="small">CPU {hw.cpuPercent === null ? "..." : `${fmtNum(hw.cpuPercent, lang)}%`}</div>
       <Spark values={cpu} label={t("hardware.cpuHistory")} />
+      {hw.disks.map((d) => {
+        const watched = !rs.excludeDrives.includes(d.label.toUpperCase());
+        return (
+          <Meter
+            key={d.mount}
+            label={t("resource.disk", { label: d.label })}
+            percent={d.usedPercent}
+            detail={`${t("resource.usedOf", { used: fmtBytes(d.totalBytes - d.freeBytes, lang), total: fmtBytes(d.totalBytes, lang) })} (${fmtNum(d.usedPercent, lang)}%)`}
+            threshold={watched ? rs.diskPercent : 101}
+            critical={watched ? rs.criticalPercent : 101}
+            t={t}
+            extra={
+              <button type="button" className="btn-2 sm" disabled={scan.status === "running"} onClick={() => post({ type: "scanStart", root: d.mount.endsWith(":") ? `${d.mount}\\` : d.mount })}>
+                {t("scan.button")}
+              </button>
+            }
+          />
+        );
+      })}
+      {!hw.disksComplete && <p className="small muted">{t("resource.disksPartial")}</p>}
+      <Scan state={scan} lang={lang} t={t} post={post} />
+      {procs.length > 0 && (
+        <div className="procs">
+          <h3 className="scan-title">{t("resource.processes")}</h3>
+          <ul className="proc-list">
+            {procs.map((p) => (
+              <li key={p.name} className="small">
+                <span>
+                  {p.name}
+                  {p.count > 1 ? ` ×${p.count}` : ""}
+                </span>
+                <span className="muted">{fmtBytes(p.rssBytes, lang)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="small muted">{t("resource.processes.note")}</p>
+        </div>
+      )}
       <div className="small muted">GPU {hw.gpu}</div>
     </section>
   );

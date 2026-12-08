@@ -186,3 +186,25 @@ button.link:hover:not(:disabled) { background: none; color: var(--vscode-textLin
 .empty { margin-top: 8px; padding: 16px 12px; text-align: center; border: 1px dashed var(--vscode-widget-border, rgba(128,128,128,.4)); border-radius: 6px; }
 .closed-group { margin-top: 12px; }
 .closed-group > summary { cursor: pointer; color: var(--vscode-descriptionForeground); padding: 2px 0; }
+
+/* resource monitor: RAM and drive meters, heaviest processes, drive scan */
+.meter { margin: 6px 0; }
+.meter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.meter-bar { position: relative; height: 8px; overflow: visible; }
+.meter-bar .fill { border-radius: 3px; }
+.meter-tick { position: absolute; top: -2px; bottom: -2px; width: 1px; background: var(--vscode-foreground); opacity: 0.55; }
+.lvl { font-weight: 600; }
+.lvl.warn { color: var(--vscode-editorWarning-foreground, #cca700); }
+.lvl.critical { color: var(--vscode-errorForeground, #f48771); }
+.procs, .scan { margin-top: 8px; }
+.scan-title { margin: 8px 0 4px; font-size: 1em; }
+.proc-list, .scan-list { list-style: none; margin: 0; padding: 0; }
+.proc-list li { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+.scan-list li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto auto; align-items: center; gap: 6px; padding: 2px 0; }
+.scan-name { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-bar { margin: 0; }
+.scan-size { font-variant-numeric: tabular-nums; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; }
+button.link { background: none; border: none; padding: 0; color: var(--vscode-textLink-foreground, #3794ff); cursor: pointer; font: inherit; }
+button.link:hover { text-decoration: underline; }
+button.link:focus-visible { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: 2px; }
