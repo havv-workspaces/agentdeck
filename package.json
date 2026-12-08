@@ -252,7 +252,8 @@
     "build:web": "vite build --config webview/vite.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p webview/tsconfig.json",
     "test": "vitest run",
-    "package": "pnpm build && vsce package --no-dependencies --allow-missing-repository"
+    "build:scan": "cargo build --release --locked --manifest-path scan/Cargo.toml && node scripts/copy-scan.mjs",
+    "package": "pnpm build && pnpm build:scan && vsce package --no-dependencies --allow-missing-repository"
   },
   "devDependencies": {
     "ajv": "^8.20.0",
