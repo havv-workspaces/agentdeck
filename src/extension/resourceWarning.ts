@@ -1,4 +1,5 @@
 import type { ProcessGroup, ResourceAlert, ResourceSettings } from "../shared/protocol";
+import { RESOURCE_DEFAULTS } from "../shared/resourceDefaults";
 import type { FileSharedState } from "./sharedState";
 
 // Resource warnings: pure decision logic (RAM and fixed drives over a threshold). No vscode import, no I/O.
@@ -6,15 +7,7 @@ import type { FileSharedState } from "./sharedState";
 // resource only when it falls HYSTERESIS points below its threshold (so 74/76 oscillation warns once).
 
 export type { ResourceSettings };
-
-export const RESOURCE_DEFAULTS: ResourceSettings = {
-  enabled: true,
-  ramPercent: 75,
-  diskPercent: 75,
-  criticalPercent: 90,
-  cooldownMinutes: 30,
-  excludeDrives: [],
-};
+export { RESOURCE_DEFAULTS };
 
 export const HYSTERESIS = 5;
 export const MIN_PERCENT_STEP = 5;

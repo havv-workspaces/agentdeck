@@ -86,6 +86,13 @@ export function isRevealAllowed(p: string, last: ScanResult | null, platform: No
   return [last.root, ...last.children.map((c) => c.path), ...last.largest.map((c) => c.path)].some((x) => key(x, platform) === want);
 }
 
+/** Bundled scanner for this machine, or null (only Windows x64 ships a binary) or when the file is not there. */
+export function resolveScanBinary(extensionPath: string, platform: NodeJS.Platform, arch: string, exists: (p: string) => boolean): string | null {
+  if (platform !== "win32" || arch !== "x64") return null;
+  const p = path.win32.join(extensionPath, "bin", "agentdeck-scan-win32-x64.exe");
+  return exists(p) ? p : null;
+}
+
 export type ScanMessage = { type: "scanStart"; root: string } | { type: "scanCancel" } | { type: "revealPath"; path: string };
 
 export function parseScanMessage(raw: unknown): ScanMessage | null {
