@@ -17,7 +17,6 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot =>
     agents: [],
     totals: { tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUSD: 0, runningSessions: 0 },
     hardware: { ramTotal: 8, ramFree: 4, ramUsedPercent: 50, disks: [], disksComplete: true, topProcesses: null, alerts: [], cpuPercent: 10, gpu: "n/a" },
-    capacity: { kind: "hidden" },
     thresholds: { compact: 70, warn: 85 },
     skippedLines: 0,
     ...over,

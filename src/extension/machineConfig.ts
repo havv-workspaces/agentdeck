@@ -26,7 +26,6 @@ export const MACHINE_SCOPED_SETTINGS = [
   "agentdeck.update.repo",
   "agentdeck.update.intervalHours",
   "agentdeck.claudeDir",
-  "agentdeck.capacityPath",
   "agentdeck.repos",
   "agentdeck.resourceWarning.enabled",
   "agentdeck.resourceWarning.ramPercent",

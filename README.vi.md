@@ -12,7 +12,7 @@ Extension VS Code theo dõi việc dùng [Claude Code](https://claude.com/claude
 - **Phiên:** mỗi phiên đang chạy là một thẻ gồm tiêu đề, model, trạng thái (bận/đang chờ), thanh ngữ cảnh có vạch 70% / 85% và một khuyến nghị ngắn (Ổn, nên `/compact`, cảnh báo mạnh). Có thể hiện thêm phiên đã đóng.
 - **Cảnh báo phiên rảnh:** thông báo VS Code cục bộ khi một phiên đang sống ở mức ngữ cảnh cao, đã rảnh một lúc và chưa có handoff gần đây. Không gọi mạng, không tốn lượt dùng, không chạy `claude`.
 - **Cảnh báo tài nguyên:** thông báo VS Code cục bộ khi RAM hoặc một ổ cố định vượt ngưỡng (mặc định 75%), kèm các tiến trình ngốn RAM nhất theo tên; khung Máy hiện RAM / ổ đĩa / tiến trình theo thời gian thực, và nút **Quét ổ** liệt kê các thư mục lớn nhất. Chỉ một thông báo cho tất cả cửa sổ VS Code của bạn. Xem [Theo dõi tài nguyên](#theo-dõi-tài-nguyên).
-- **Subagent và phần cứng:** tiến trình subagent, RAM/CPU máy và khối năng lực (tuỳ chọn) đọc từ `capacity.json` do [llm-bench](https://github.com/havv-workspaces/llm-bench) ghi.
+- **Subagent và phần cứng:** tiến trình subagent và RAM/CPU máy.
 - **Trang Cài đặt** (nút bánh răng ở header): ngôn ngữ, chế độ cập nhật, cửa sổ ngữ cảnh và ngưỡng, tuỳ chọn cảnh báo phiên rảnh, và trình chỉnh file cấu hình của plugin session-handoff (xem [Tích hợp session-handoff](#tích-hợp-session-handoff)).
 - **Giao diện song ngữ:** Việt và English (`agentdeck.language`: `auto` / `vi` / `en`, đổi ngay từ header).
 
@@ -64,7 +64,6 @@ Tìm `agentdeck` trong VS Code Settings. Cài đặt đánh dấu **machine** ch
 | `agentdeck.update.intervalHours` | `24` | machine | chu kỳ kiểm tra (tối thiểu 1) |
 | `agentdeck.claudeDir` | rỗng | machine | rỗng = `~/.claude` |
 | `agentdeck.repos` | rỗng | machine | ghi đè danh sách repo gom chi phí (rỗng = submodule trong `.gitmodules`) |
-| `agentdeck.capacityPath` | rỗng | machine | đường dẫn `capacity.json` do llm-bench ghi |
 | `agentdeck.contextWindows` | `{"default":1000000}` | any | cửa sổ theo model; khoá khớp khi tên model chứa khoá, ví dụ `{"default":1000000,"haiku":200000}` |
 | `agentdeck.contextThresholds` | `{"compact":70,"warn":85}` | any | ngưỡng khuyến nghị (phần trăm) |
 | `agentdeck.pricing` | `{}` | any | USD/triệu token; chỉ dùng khi Claude Code báo `hasUnknownModelCost` |
@@ -114,7 +113,7 @@ Phát hành: `.github/workflows/version-bump.yml` nâng patch trên `dev` một 
 
 ## Ghi chú bảo mật
 
-- Workspace không tin cậy được hỗ trợ ở chế độ hạn chế: `agentdeck.update.*`, `claudeDir`, `capacityPath`, `repos` và `resourceWarning.*` bị hạn chế ở đó (xem [Cấu hình](#cấu-hình)).
+- Workspace không tin cậy được hỗ trợ ở chế độ hạn chế: `agentdeck.update.*`, `claudeDir`, `repos` và `resourceWarning.*` bị hạn chế ở đó (xem [Cấu hình](#cấu-hình)).
 - Workspace ảo được hỗ trợ ở chế độ hạn chế.
 - GitHub token chỉ nằm trong SecretStorage hoặc biến môi trường của tiến trình; không ghi vào settings hay log.
 - Tự cập nhật kiểm tra checksum SHA-256 trước khi cài và tắt trừ khi bạn bật.

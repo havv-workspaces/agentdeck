@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import type {
   AgentRow,
-  CapacityState,
-  CapacityView,
   HardwareInfo,
   HostToWebview,
   RepoRow,
@@ -105,7 +103,6 @@ export function App() {
       />
       <Agents rows={snap.agents} now={snap.generatedAt} lang={lang} t={t} />
       <Hardware hw={snap.hardware} rs={snap.resourceSettings} scan={scan} cpu={cpu} lang={lang} t={t} />
-      <Capacity state={snap.capacity} lang={lang} t={t} />
       <UpdateLine u={snap.update} t={t} lang={lang} />
       {snap.skippedLines > 0 && <p className="muted">{t("app.skipped", { n: fmtNum(snap.skippedLines, lang) })}</p>}
     </main>
@@ -324,86 +321,3 @@ function Spark({ values, label }: { values: number[]; label: string }) {
   );
 }
 
-function Capacity({ state, lang, t }: { state: CapacityState } & P) {
-  if (state.kind === "hidden") return null;
-  if (state.kind === "unsupported") {
-    return (
-      <section>
-        <h2>{t("capacity.title")}</h2>
-        <p className="muted">{state.reason}</p>
-      </section>
-    );
-  }
-  const v: CapacityView = state.view;
-  const pa = v.parallelAgents;
-  return (
-    <section>
-      <h2>{t("capacity.title")}</h2>
-      <p className="muted small">
-        {v.tool} · {t("capacity.schema")} {v.schemaVersion} · {fmtDateTime(v.generatedAt, lang)}
-      </p>
-      <div className="small">
-        {v.machine.os} · {v.machine.cpuModel} ({v.machine.physicalCores}C/{v.machine.logicalCores}T) · RAM{" "}
-        {fmtBytes(v.machine.totalBytes, lang)}
-        {v.machine.gpus.length ? " · " + v.machine.gpus.map((g) => g.name).join(", ") : " · " + t("capacity.noGpu")}
-      </div>
-      <div className="small muted">
-        {v.runtime.name} {v.runtime.version} ({v.runtime.backend})
-        {v.runtime.nCtx ? ` · ${t("capacity.ctx")} ${fmtNum(v.runtime.nCtx, lang)}` : ""}
-      </div>
-      {v.agentWarning && <p className={`banner ${v.agentWarning.level}`}>{v.agentWarning.message}</p>}
-      {pa && (
-        <p className="small">
-          {t("capacity.parallel")}: {t("capacity.safe")} <strong>{pa.safe}</strong>, {t("capacity.max")}{" "}
-          <strong>{pa.max}</strong> ({t("capacity.availableRam")} {fmtBytes(pa.availableRamBytes, lang)}, ~
-          {fmtBytes(pa.agentRssBytes, lang)} {t("capacity.perAgent")})
-          {pa.basis ? <span className="muted"> — {pa.basis}</span> : null}
-        </p>
-      )}
-      {v.results.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("capacity.model")}</th>
-              <th className="num">{t("capacity.genTps")}</th>
-              <th className="num">{t("capacity.ttft")}</th>
-              <th className="num">{t("capacity.peakRss")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {v.results.map((r, i) => (
-              <tr key={i}>
-                <td title={r.error}>
-                  {r.model} {r.quant}
-                  {r.status !== "ok" ? ` (${r.status})` : ""}
-                </td>
-                <td className="num">{r.genTokensPerSec !== undefined ? fmtNum(r.genTokensPerSec, lang, 1) : "-"}</td>
-                <td className="num">{r.ttftMs !== undefined ? `${fmtNum(r.ttftMs, lang)} ms` : "-"}</td>
-                <td className="num">{r.peakRssBytes !== undefined ? fmtBytes(r.peakRssBytes, lang) : "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {v.models.length > 0 && (
-        <>
-          <h3>{t("capacity.recommended")}</h3>
-          <ul className="list">
-            {v.models.map((m, i) => (
-              <li key={i} className="small">
-                {m.model} {m.quant} <span className="muted">— {m.reason}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {v.notes.length > 0 && (
-        <ul className="small muted">
-          {v.notes.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}

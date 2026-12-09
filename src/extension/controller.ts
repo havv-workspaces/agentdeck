@@ -7,7 +7,7 @@ import * as vscode from "vscode";
 import { type Lang, parseLangSetting, resolveLang, sessionLabel, t } from "../i18n/strings";
 import { type Candidate, HANDOFF_COMMAND, IdleMonitor, normalizeIdleSettings } from "./idleWarning";
 import { effectiveHandoffConfig, recentHandoff, resolveHandoffDir } from "./handoff/resolver";
-import type { CapacityState, DiskInfo, HostToWebview, ProcessGroup, ResourceAlert, ResourceSettings, ScanState, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
+import type { DiskInfo, HostToWebview, ProcessGroup, ResourceAlert, ResourceSettings, ScanState, Snapshot, UpdateStatus, WebviewToHost } from "../shared/protocol";
 import { type Alert, ResourceMonitor, type Sample, normalizeResourceSettings } from "./resourceWarning";
 import { DriveLister, TopProcessesCache, diskSamples, listProcesses, nodeExec, ramSample, readDisk } from "./resources";
 import { ScanRunner, isRevealAllowed, nodeSpawn, parseScanMessage, resolveScanBinary } from "./scanRunner";
@@ -17,7 +17,6 @@ import { normalizeMode } from "./updater/core";
 import { claudeHomeDir } from "./handoff/config";
 import { type SettingsDeps, handleSettingsMessage } from "./settingsService";
 import { RepoAssigner, loadSubmodules } from "./assign";
-import { readCapacityFile, withAgentWarning } from "./capacity";
 import { normalizeContextSettings } from "./context";
 import { HardwareSampler } from "./hardware";
 import { Scanner } from "./scanner";
@@ -34,7 +33,6 @@ const SETTINGS_TYPES = new Set(["setSetting", "hoLoad", "hoSave", "hoPickDir", "
 const SAMPLE_MS = 2000;
 const HEARTBEAT_MS = 5000;
 const IDLE_TICK_MS = 60_000;
-const CAPACITY_REFRESH_MS = 5000;
 const RESOURCE_TICK_MS = 10_000;
 const DISK_REFRESH_MS = 30_000;
 const SCAN_TYPES = new Set(["scanStart", "scanCancel", "revealPath"]);
@@ -47,8 +45,6 @@ export class Controller implements vscode.Disposable {
   private assigner = new RepoAssigner([]);
   private repoPaths: string[] = [];
   private updateStatus: Omit<UpdateStatus, "mode"> = { state: "off" };
-  private capacity: CapacityState = { kind: "hidden" };
-  private capacityAt = 0;
   private lastSent: { key: string; at: number } | undefined;
   private timer: NodeJS.Timeout | undefined;
   private idleTimer: NodeJS.Timeout | undefined;
@@ -301,7 +297,6 @@ export class Controller implements vscode.Disposable {
     const paths = override.length ? override : root ? await loadSubmodules(root) : [];
     this.repoPaths = paths;
     this.assigner = new RepoAssigner(paths, root);
-    this.capacityAt = 0;
   }
 
   async refresh(): Promise<void> {
@@ -370,18 +365,8 @@ export class Controller implements vscode.Disposable {
     return false;
   }
 
-  private async capacityState(): Promise<CapacityState> {
-    const now = Date.now();
-    if (now - this.capacityAt > CAPACITY_REFRESH_MS) {
-      this.capacityAt = now;
-      this.capacity = await readCapacityFile((readMachineSetting<string>(this.cfg(), "capacityPath") ?? "").trim());
-    }
-    return this.capacity;
-  }
-
   private async build(): Promise<Snapshot> {
     const cfg = this.cfg();
-    const capacity = await this.capacityState();
     // The process list is only fetched while a view is open, and never waited for: the snapshot uses the last known
     // list and the next heartbeat carries the fresh one (a slow tasklist must not delay the whole dashboard).
     if (this.anyVisible()) void this.topCache.refresh();
@@ -404,7 +389,6 @@ export class Controller implements vscode.Disposable {
       pricing: normalizePricing(cfg.get("pricing")),
       hardware,
       resource: this.resourceSettings(),
-      capacity: (running) => withAgentWarning(capacity, running, this.lang()),
       lang: this.lang(),
       langSetting: parseLangSetting(cfg.get("language")) ?? "auto",
       idle: this.idleSettings(),

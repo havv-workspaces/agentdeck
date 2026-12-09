@@ -12,7 +12,7 @@ A VS Code extension that shows how you use [Claude Code](https://claude.com/clau
 - **Sessions:** each running session is a card with title, model, status (busy/waiting), a context bar with 70% / 85% marks and a short recommendation (OK, consider `/compact`, strong warning). Closed sessions can be shown on demand.
 - **Idle-session warning:** a local VS Code notification when a live session is at a high context level, has been idle for a while and has no recent handoff. No network, no usage cost, and it never runs `claude`.
 - **Resource warnings:** a local VS Code notification when RAM or a fixed drive passes a threshold (default 75%), with the heaviest processes by name for RAM, a live RAM / drive / process view in the Machine panel, and a **Scan drive** button that lists the largest folders. One notification across all your VS Code windows. See [Resource monitor](#resource-monitor).
-- **Subagents and hardware:** subagent progress, machine RAM/CPU, and an optional capacity block read from a `capacity.json` written by [llm-bench](https://github.com/havv-workspaces/llm-bench).
+- **Subagents and hardware:** subagent progress and machine RAM/CPU.
 - **Settings page** (gear button in the header): language, update mode, context windows and thresholds, idle-warning options, and an editor for the session-handoff plugin's own config file (see [Session-handoff integration](#session-handoff-integration)).
 - **Bilingual UI:** Vietnamese and English (`agentdeck.language`: `auto` / `vi` / `en`, switchable from the header).
 
@@ -64,7 +64,6 @@ Search for `agentdeck` in VS Code Settings. Settings marked **machine** are read
 | `agentdeck.update.intervalHours` | `24` | machine | check interval (minimum 1) |
 | `agentdeck.claudeDir` | empty | machine | empty = `~/.claude` |
 | `agentdeck.repos` | empty | machine | override the repo list used for cost grouping (empty = submodules in `.gitmodules`) |
-| `agentdeck.capacityPath` | empty | machine | path of the `capacity.json` written by llm-bench |
 | `agentdeck.contextWindows` | `{"default":1000000}` | any | per-model windows; a key matches when the model name contains it, e.g. `{"default":1000000,"haiku":200000}` |
 | `agentdeck.contextThresholds` | `{"compact":70,"warn":85}` | any | recommendation thresholds (percent) |
 | `agentdeck.pricing` | `{}` | any | USD per million tokens; only used when Claude Code reports `hasUnknownModelCost` |
@@ -114,7 +113,7 @@ Releases: `.github/workflows/version-bump.yml` bumps the patch version on `dev` 
 
 ## Security notes
 
-- Untrusted workspaces are supported in a limited mode: `agentdeck.update.*`, `claudeDir`, `capacityPath`, `repos` and `resourceWarning.*` are restricted there (see [Configuration](#configuration)).
+- Untrusted workspaces are supported in a limited mode: `agentdeck.update.*`, `claudeDir`, `repos` and `resourceWarning.*` are restricted there (see [Configuration](#configuration)).
 - Virtual workspaces are supported in a limited mode.
 - The GitHub token lives only in SecretStorage or the process environment; it is not written to settings or logs.
 - Self-update verifies a SHA-256 checksum before installing and is off unless you enable it.

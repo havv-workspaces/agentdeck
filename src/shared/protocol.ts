@@ -109,51 +109,6 @@ export interface HardwareInfo {
   gpu: "n/a";
 }
 
-export interface CapacityResultRow {
-  model: string;
-  quant: string;
-  status: string;
-  genTokensPerSec?: number;
-  promptTokensPerSec?: number;
-  ttftMs?: number;
-  peakRssBytes?: number;
-  error?: string;
-}
-
-export interface CapacityView {
-  schemaVersion: string;
-  generatedAt: string;
-  tool: string;
-  machine: {
-    os: string;
-    cpuModel: string;
-    physicalCores: number;
-    logicalCores: number;
-    totalBytes: number;
-    availableBytes: number;
-    gpus: { name: string; vramTotalBytes?: number }[];
-  };
-  runtime: { name: string; version: string; backend: string; nCtx?: number; threads?: number };
-  results: CapacityResultRow[];
-  parallelAgents: {
-    safe: number;
-    max: number;
-    availableRamBytes: number;
-    agentRssBytes: number;
-    basis: string;
-  } | null;
-  models: { model: string; quant: string; reason: string }[];
-  notes: string[];
-  /** compares running agent count with parallelAgents */
-  agentWarning: { level: "ok" | "warn" | "over"; running: number; message: string } | null;
-}
-
-/** Result of reading the optional capacity file. */
-export type CapacityState =
-  | { kind: "hidden" }
-  | { kind: "unsupported"; reason: string }
-  | { kind: "ok"; view: CapacityView };
-
 export interface UpdateStatus {
   /** off: updates disabled (default) | no-token: enabled but no GitHub token | installed: reload to apply */
   /** configured agentdeck.update.mode */
@@ -249,7 +204,6 @@ export interface Snapshot {
   agents: AgentRow[];
   totals: { tokens: Tokens; costUSD: number; runningSessions: number };
   hardware: HardwareInfo;
-  capacity: CapacityState;
   thresholds: { compact: number; warn: number };
   skippedLines: number;
 }

@@ -41,7 +41,6 @@ const mk = (sc: Scanner, over: Partial<Parameters<typeof buildSnapshot>[0]> = {}
     context: normalizeContextSettings({ windows: { default: 2500 } }),
     pricing: {},
     hardware: { ramTotal: 1, ramFree: 1, ramUsedPercent: 0, disks: [], disksComplete: true, topProcesses: null, alerts: [], cpuPercent: null, gpu: "n/a" },
-    capacity: () => ({ kind: "hidden" }),
     isAlive: () => true,
     now: Date.parse("2026-12-01T12:00:00Z"),
     ...over,
@@ -135,7 +134,7 @@ describe("scanner + snapshot", () => {
     expect(mk(sc).sessions.some((x) => x.sessionId === "ghost")).toBe(false);
   });
 
-  it("name never reaches capacity warnings or other snapshot parts", async () => {
+  it("name never reaches any snapshot part", async () => {
     const dir = await makeClaudeDir();
     const sc = new Scanner(dir);
     await sc.scan();

@@ -1,7 +1,6 @@
 import type { Lang, LangSetting } from "../i18n/strings";
 import type {
   AgentRow,
-  CapacityState,
   HardwareInfo,
   RepoRow,
   ResourceSettings,
@@ -32,8 +31,6 @@ export interface SnapshotInput {
   context: ContextSettings;
   pricing: Pricing;
   hardware: HardwareInfo;
-  /** produced by the capacity reader; receives the running-agent count to compare against */
-  capacity: (runningAgents: number) => CapacityState;
   isAlive: (pid: number) => boolean;
   lang?: Lang;
   langSetting?: LangSetting;
@@ -196,7 +193,6 @@ export function buildSnapshot(inp: SnapshotInput): Snapshot {
     agents: agents.slice(0, 50),
     totals: { tokens: totals, costUSD: totalCost, runningSessions: running },
     hardware: inp.hardware,
-    capacity: inp.capacity(running),
     thresholds: inp.context.thresholds,
     skippedLines: store.skippedLines,
   };

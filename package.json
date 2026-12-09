@@ -27,7 +27,6 @@
         "agentdeck.update.repo",
         "agentdeck.update.intervalHours",
         "agentdeck.claudeDir",
-        "agentdeck.capacityPath",
         "agentdeck.repos",
         "agentdeck.resourceWarning.enabled",
         "agentdeck.resourceWarning.ramPercent",
@@ -216,12 +215,6 @@
           },
           "default": [],
           "description": "%setting.repos%"
-        },
-        "agentdeck.capacityPath": {
-          "scope": "machine",
-          "type": "string",
-          "default": "",
-          "description": "%setting.capacityPath%"
         },
         "agentdeck.contextThresholds": {
           "type": "object",
