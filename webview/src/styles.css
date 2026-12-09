@@ -185,6 +185,9 @@ button.link:hover:not(:disabled) { background: none; color: var(--vscode-textLin
 .pill.warn { color: var(--vscode-errorForeground, #f48771); }
 .empty { margin-top: 8px; padding: 16px 12px; text-align: center; border: 1px dashed var(--vscode-widget-border, rgba(128,128,128,.4)); border-radius: 6px; }
 .closed-group { margin-top: 12px; }
+.agents-done { margin-top: 6px; }
+.agents-done > summary { cursor: pointer; color: var(--vscode-descriptionForeground); padding: 2px 0; }
+.agents-done .list > li { padding: 3px 0; }
 .closed-group > summary { cursor: pointer; color: var(--vscode-descriptionForeground); padding: 2px 0; }
 
 /* resource monitor: RAM and drive meters, heaviest processes, drive scan */

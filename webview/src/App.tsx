@@ -18,6 +18,7 @@ import { describeUpdateError } from "../../src/i18n/updateError";
 import { Scan } from "./Scan";
 import { Sessions } from "./Sessions";
 import { GearIcon, SettingsPage } from "./Settings";
+import { groupAgents } from "./agentsModel";
 import { adviceFor, fmtAgo, fmtBytes, fmtDateTime, fmtNum, fmtTokens, fmtUSD } from "./format";
 import { barPercent, levelClass, meterClass } from "./resourceModel";
 
@@ -189,22 +190,41 @@ function Repos({ rows, lang, t }: { rows: RepoRow[] } & P) {
 
 function Agents({ rows, now, lang, t }: { rows: AgentRow[]; now: number } & P) {
   if (rows.length === 0) return null;
+  const { running, finished, finishedCount } = groupAgents(rows);
   return (
     <section>
       <h2>{t("agents.title")}</h2>
-      <ul className="list">
-        {rows.map((a) => (
-          <li key={`${a.sessionId}/${a.agentId}`} className="row between">
-            <span>
-              <span className={`dot ${a.finished ? "off" : "on"}`} /> {a.agentType || t("agents.fallback")} ·{" "}
-              {shortId(a.agentId)}
-            </span>
-            <span className="muted small">
-              {fmtTokens(sumTokens(a.tokens), lang)} · {fmtAgo(a.lastActivity, now, lang)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {running.length > 0 && (
+        <ul className="list">
+          {running.map((a) => (
+            <li key={`${a.sessionId}/${a.agentId}`} className="row between">
+              <span>
+                <span className="dot on" /> {a.agentType || t("agents.fallback")} · {shortId(a.agentId)}
+              </span>
+              <span className="muted small">
+                {fmtTokens(sumTokens(a.tokens), lang)} · {fmtAgo(a.lastActivity, now, lang)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {finishedCount > 0 && (
+        <details className="agents-done">
+          <summary>{t("agents.finished", { n: finishedCount })}</summary>
+          <ul className="list">
+            {finished.map((g) => (
+              <li key={g.type} className="row between">
+                <span>
+                  <span className="dot off" /> {g.type || t("agents.fallback")} ×{g.count}
+                </span>
+                <span className="muted small">
+                  {fmtTokens(g.tokens, lang)} · {fmtAgo(g.lastActivity, now, lang)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }
